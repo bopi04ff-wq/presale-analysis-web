@@ -1,5 +1,6 @@
 # 驗證腳本：欄位盤點、驗證一~五、地圖資料盤點。結果寫到 out/（JSON + CSV），報告由此數字撰寫。
 import sqlite3, re, json, os, csv, collections, statistics as st, random
+from common import is_first_floor
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "out"); os.makedirs(OUT, exist_ok=True)
 con = sqlite3.connect(os.path.join(ROOT, "data", "presale.db")); con.row_factory = sqlite3.Row
@@ -51,7 +52,7 @@ def flags(r):
     fl = {}
     fl["親友特殊關係"] = "親友、員工、共有人或其他特殊關係間之交易" in b
     fl["店面"] = ft.startswith("店面") or "店" in bn or bool(re.search("店面|店鋪", b))
-    fl["一樓"] = bool(re.match(r"^(一二|一\.二|一層|一樓|1)", r["移轉層次"]))    # 一層、1F+2F、1~3樓 等；不含「十一層」
+    fl["一樓"] = is_first_floor(r["移轉層次"])
     fl["車位單賣"] = r["交易標的"] == "車位"
     fl["解約"] = r["解約情形"] != "" or bool(re.search("解約|解除|撤銷", b))
     fl["安置住宅"] = "安置住宅" in b

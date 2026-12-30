@@ -18,11 +18,14 @@ def floor_of(s):
 # 旗標位元：低 9 位是「要從行情中剔除」的特殊交易，512 以上只是提示
 FLAG = {"親友":1, "店面":2, "一樓":4, "車位單賣":8, "解約":16, "安置住宅":32, "含裝潢家具":64, "建商地主":128, "單價缺漏":256, "透天整棟":512}
 EXCLUDE_MASK = 0x1FF
+def is_first_floor(value):
+    # 1F、1+2 等仍代表一樓；10、11、12 不可因開頭為 1 而誤判。
+    return bool(re.match(r"^(一二|一\.二|一層|一樓|1(?!\d))", value or ""))
 def flags(r):
     b, bn, ft = r["備註"], r["棟及號"], r["建物型態"]; v = 0
     if "親友、員工、共有人或其他特殊關係間之交易" in b: v |= 1
     if ft.startswith("店面") or "店" in bn or re.search("店面|店鋪", b): v |= 2
-    if re.match(r"^(一二|一\.二|一層|一樓|1)", r["移轉層次"]): v |= 4
+    if is_first_floor(r["移轉層次"]): v |= 4
     if r["交易標的"] == "車位": v |= 8
     if r["解約情形"] != "" or re.search("解約|解除|撤銷", b): v |= 16
     if "安置住宅" in b: v |= 32
