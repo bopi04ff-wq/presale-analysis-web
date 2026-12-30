@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>實價行情簿（預售屋＋中古屋）</title>
+<meta name="claude:search" content="實價行情簿是手機優先的網頁，用政府公開的實價登錄，查預售屋各建案的每月單價走勢、依棟與樓層排列的成交價表、成交明細與建案比較，以及六都中古屋各行政區、各棟建築的行情與同戶轉手價差。已剔除親友交易、店面、一樓、車位單賣、解約等特殊交易。像一本帳冊式的實價查詢工具。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#" aria-label="回首頁">
+    <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="10" height="3.2" rx="1"/><rect x="3" y="8.2" width="16" height="3.2" rx="1"/><rect x="3" y="13.4" width="12" height="3.2" rx="1"/><rect x="3" y="18.6" width="18" height="3.2" rx="1"/></svg>
+    <span class="brand-name">實價行情簿</span>
+  </a>
+  <span class="top-note" id="topNote"></span>
+</header>
+<main id="app" aria-live="polite"><p class="loading">載入資料中…</p></main>
+<div id="tray" class="tray" hidden></div>
+<div id="sheet" class="sheet" hidden></div>
+<footer class="foot">
+  <p>資料來源：內政部不動產成交案件實價登錄（預售屋買賣、不動產買賣；中古屋僅含六都），依<a href="https://data.gov.tw/license" target="_blank" rel="noopener">政府資料開放授權條款第 1 版</a>提供。數字由本服務自行整理，不是政府提供的結果，僅供參考。</p>
+  <p id="footBuilt"></p>
+</footer>
+<script src="resale.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

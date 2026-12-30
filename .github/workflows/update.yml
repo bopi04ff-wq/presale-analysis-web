@@ -1,0 +1,50 @@
+name: 更新行情並部署網站
+on:
+  schedule:
+    - cron: '17 19 2,12,22 * *'   # 台灣時間每月 3、13、23 日 03:17
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      TZ: Asia/Taipei
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 下載政府資料
+        run: python -X utf8 scripts/01_download.py
+      - name: 建資料庫
+        run: python -X utf8 scripts/02_build_db.py
+      - name: 產生預售屋網頁資料
+        run: python -X utf8 scripts/07_build_app_data.py
+      - name: 產生中古屋網頁資料
+        run: python -X utf8 scripts/09_build_resale_app_data.py
+      - name: 檢查筆數
+        run: python -X utf8 scripts/10_check.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - name: 記錄更新日期（避免排程因久未活動被停用）
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add status/last_update.txt
+          git diff --cached --quiet || (git commit -m "更新紀錄 [skip ci]" && git push)
