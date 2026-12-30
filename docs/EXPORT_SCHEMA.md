@@ -8,11 +8,11 @@
 - `exportedAt`: 匯出時間，ISO 8601 UTC。
 - `dataSources`: 本次案例涉及的來源清單。各項 `kind` 為 `pre` 或 `resale`，`built` 為產製日，`period.from/to` 為原始成交涵蓋期間（ISO 日期），另含 `exclusionRuleVersion`、`exclusionMask`、`flagNames`、`unitPriceFormula` 和 `netAreaFormula`。不同批次來源會各自列出。
 - `currentQuery`: 匯出時所在頁的查詢、既有排除開關、房型及逐筆篩選；若啟用相近成交，`similarity` 記錄坪數、容許百分比和車位條件。未套用條件為空物件或空字串。本案開價不放進匯出檔。
-- `cases`: 所有已納入、已排除或有原因的本機註記案例。沒有案例時不下載；有舊版註記缺快照時，下載會先從目前公開資料嘗試補齊；若資料已超出保留期間或下載失敗，停止匯出並提示，不會默默漏掉。
+- `cases`: 所有已收藏、已納入、已排除或有原因的本機案例。沒有案例時不下載；有舊版註記缺快照時，下載會先從目前公開資料嘗試補齊；若資料已超出保留期間或下載失敗，停止匯出並提示，不會默默漏掉。
 
 ## 案例
 
-- `status`: `confirmed`（使用者納入）、`excluded`（使用者排除）或 `pending`（僅有原因、尚未決定）。這是使用者選擇，不代表主管機關確認。
+- `status`: `confirmed`（使用者納入）、`excluded`（使用者排除）或 `pending`（已收藏或僅有原因、尚未決定）。這是使用者選擇，不代表主管機關確認。
 - `reason`: 使用者輸入字串，可為空。
 - `snapshot`: 選取時的資料快照，之後的網站更新不會覆寫；`capturedAt` 為擷取時間。清除此筆後重新選取才會使用新的快照。
 - `snapshot.identity`: `kind`、政府資料 `season`、`countyCode` 和 `transactionId`。政府編號跨季度可能重複，四欄共同辨識，不能只用編號。

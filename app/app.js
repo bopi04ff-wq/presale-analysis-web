@@ -189,13 +189,13 @@
     var p = S.byId[id]; if (!p) { $app.innerHTML = '<p>找不到這個建案。' + noMatches() + ' <a href="#">回首頁</a></p>'; return; }
     showDataTimes(S.meta, p.latest, '本建案');
     $app.innerHTML = '<a class="back" href="#">← 回建案列表</a><p class="loading">載入 ' + esc(p.n) + ' 的成交資料…</p>';
-    rowsOf(id).then(function (rows) { if (location.hash !== '#p-' + id) return; drawProject(p, rows); }).catch(function (e) { $app.innerHTML = '<p>資料載入失敗：' + esc(e.message) + '。請重新整理。</p>'; });
+    rowsOf(id).then(function (rows) { if (location.hash !== '#p-' + id) return; var saved = window.Favorites.consumeFilter('pre', id); if (saved) { S.proj.filterId=id; S.proj.filters=saved.filters; S.proj.excl=saved.excludeSpecial; S.proj.room=saved.room; S.proj.tab='list'; S.proj.subject=saved.similarity ? {ask:null,area:saved.similarity.area,parking:saved.similarity.parking} : null; } drawProject(p, rows); }).catch(function (e) { $app.innerHTML = '<p>資料載入失敗：' + esc(e.message) + '。請重新整理。</p>'; });
   }
   function drawProject(p, rows) {
     var P = S.proj, f = filt(rows, P), vals = f.map(function (r) { return r[5]; }).filter(function (v) { return v != null; });
     var eligible = filt(rows, { excl: false, room: P.room }), counts = unitCounts(eligible, 5, 10, MASK, P.excl, false);
     var tot = f.map(function (r) { return r[4]; }), on = S.cmp.indexOf(p.id) >= 0;
-    var h = '<a class="back" href="#">← 回建案列表</a><div class="phead"><h1>' + esc(p.n) + '</h1><div class="muted small">' + esc(p.cn + ' ' + p.d) + ' · ' + esc(p.a) + '</div><div>' + (p.mrt ? '<span class="tag mrt">本區有捷運站</span>' : '') + '<span class="tag">成交 ' + ds(p.lo) + ' ～ ' + ds(p.hi) + '</span> <button class="cmpbtn" id="cmpThis" aria-pressed="' + on + '">' + (on ? '已加入比較' : '＋加入比較') + '</button></div></div>';
+    var h = '<a class="back" href="#">← 回建案列表</a><div class="phead"><h1>' + esc(p.n) + '</h1><div class="muted small">' + esc(p.cn + ' ' + p.d) + ' · ' + esc(p.a) + '</div><div>' + (p.mrt ? '<span class="tag mrt">本區有捷運站</span>' : '') + '<span class="tag">成交 ' + ds(p.lo) + ' ～ ' + ds(p.hi) + '</span> <button class="cmpbtn" id="cmpThis" aria-pressed="' + on + '">' + (on ? '已加入比較' : '＋加入比較') + '</button> <button class="cmpbtn" id="favProject" aria-pressed="' + window.Favorites.hasProject(p.id) + '">' + (window.Favorites.hasProject(p.id) ? '已收藏建案' : '收藏建案') + '</button><span id="favorite-status" class="note" role="status"></span></div></div>';
     h += '<div class="tiles"><div class="tile"><div class="k">單價中位數</div><div class="v">' + n1(median(vals)) + ' <small>萬/坪</small></div></div><div class="tile"><div class="k">單價 P10～P90</div><div class="v" style="font-size:16px">' + n1(quant(vals, .1)) + '～' + n1(quant(vals, .9)) + '</div></div>' +
       '<div class="tile"><div class="k">總價中位數</div><div class="v">' + n0(median(tot)) + ' <small>萬</small></div></div><div class="tile"><div class="k">單價計入／符合房型</div><div class="v">' + n0(counts.included) + ' <small>／ ' + n0(counts.total) + '</small></div></div></div>';
     h += '<p class="note sample-counts">單價統計（符合目前房型）：' + unitCountText(counts, FLAGNAME) + ' 其他房型未納入 ' + n0(rows.length - eligible.length) + ' 筆；總價另包含符合篩選但單價缺漏的資料。</p>';
@@ -206,6 +206,7 @@
     $app.innerHTML = h;
     document.getElementById('excl').onchange = function (e) { P.excl = e.target.checked; drawProject(p, rows); };
     document.getElementById('cmpThis').onclick = function () { toggleCmp(p.id); drawProject(p, rows); };
+    document.getElementById('favProject').onclick = function () { var ok = window.Favorites.toggleProject(p), button = document.getElementById('favProject'), on = window.Favorites.hasProject(p.id); button.setAttribute('aria-pressed',on); button.textContent = on ? '已收藏建案' : '收藏建案'; document.getElementById('favorite-status').textContent = ok ? '' : '瀏覽器儲存不可用，收藏可能無法保留。'; };
     $app.querySelectorAll('[data-room]').forEach(function (b) { b.onclick = function () { P.room = b.getAttribute('data-room'); drawProject(p, rows); }; });
     $app.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { P.tab = b.getAttribute('data-tab'); drawProject(p, rows); }; });
     var el = document.getElementById('panel');
@@ -287,10 +288,11 @@
       return '<div class="tx" data-i="' + i + '"><div class="a">' + esc(r[12]) + ' <span class="muted small">' + (r[1] != null ? r[1] + 'F' : '樓層不明') + '</span></div><div class="b">' + n0(r[4]) + ' 萬</div><div class="c">' + ds(r[0]) + ' · ' + (r[5] == null ? '單價資料不足' : n1(r[5]) + ' 萬/坪') + ' · ' + n1(r[6]) + ' 坪 · ' + esc(r[7]) + ' ' + flagTags(r[10]) + '</div></div>';
     }).join('') || '<p class="note">' + noMatches() + '</p>';
     var more = a.length > P.listN ? '<button class="more" id="lm">再顯示 50 筆（還有 ' + n0(a.length - P.listN) + ' 筆）</button>' : '';
-    el.innerHTML = tf.render(f, 'pre', P.filters, rows.length) + tf.exportView() + tf.subjectView(a, 'pre', P.subject, flagTags, P.subjectN) + '<p class="note">依成交日新到舊排列，共 ' + n0(a.length) + ' 筆。</p>' + (a.length ? tf.table(a.slice(0, P.listN), 'pre', flagTags) + '<details><summary>原有成交明細</summary>' + h + '</details>' + more : h);
+    el.innerHTML = tf.render(f, 'pre', P.filters, rows.length) + '<button type="button" data-save-filter>收藏目前篩選</button><span class="note" data-filter-status role="status"></span>' + tf.exportView() + tf.subjectView(a, 'pre', P.subject, flagTags, P.subjectN) + '<p class="note">依成交日新到舊排列，共 ' + n0(a.length) + ' 筆。</p>' + (a.length ? tf.table(a.slice(0, P.listN), 'pre', flagTags) + '<details><summary>原有成交明細</summary>' + h + '</details>' + more : h);
     tf.bind(el, P, function () { P.listN = 50; drawProject(p, rows); });
     tf.bindSubject(el, P, function () { drawProject(p, rows); });
     tf.bindCases(el); tf.bindExport(el);
+    el.querySelector('[data-save-filter]').onclick = function () { var ok = window.Favorites.saveFilter({kind:'pre',projectId:p.id,name:p.cn+p.d+' '+p.n,excludeSpecial:P.excl,room:P.room,filters:P.filters,similarity:P.subject ? {area:P.subject.area,parking:P.subject.parking} : null}); el.querySelector('[data-filter-status]').textContent = ok ? '已收藏篩選條件；本案開價不會儲存。' : '瀏覽器儲存不可用。'; };
     var similar = tf.similar(a, 'pre', P.subject);
     el.querySelectorAll('[data-similar-row]').forEach(function (button) { button.onclick = function () { openSheet(similar[+button.getAttribute('data-similar-row')], 1); }; });
     el.querySelectorAll('[data-table-row]').forEach(function (button) { button.onclick = function () { openSheet(a[+button.getAttribute('data-table-row')], 1); }; });
@@ -347,6 +349,7 @@
   function route() {
     var h = location.hash.replace(/^#/, ''); window.scrollTo(0, 0); closeSheet();
     if (!S.idx) return;
+    if (h === 'favorites') { window.Favorites.draw(); return; }
     if (h === 'r' || h.indexOf('r-') === 0) { document.getElementById('tray').hidden = true; document.getElementById('dataTimes').hidden = true; window.PSR.route(h); return; }
     document.getElementById('resaleNotice').hidden = true;
     showDataTimes(S.meta, S.meta.date_latest, '預售屋資料');

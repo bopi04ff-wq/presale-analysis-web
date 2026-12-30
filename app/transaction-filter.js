@@ -5,7 +5,7 @@
   var caseStore = Object.create(null), storageOK = true, currentContext = null, viewSnapshots = Object.create(null);
   try {
     var saved = JSON.parse(localStorage.getItem('ps_case_notes_v1') || '{}');
-    if (saved && typeof saved === 'object' && !Array.isArray(saved)) Object.keys(saved).forEach(function (key) { var item = saved[key]; if (item && typeof item === 'object') caseStore[key] = { status: item.status === 'included' || item.status === 'excluded' ? item.status : '', reason: typeof item.reason === 'string' ? item.reason.slice(0, 300) : '', snapshot: item.snapshot && item.snapshot.identity && item.snapshot.transaction && item.snapshot.source && item.snapshot.query ? item.snapshot : null }; });
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) Object.keys(saved).forEach(function (key) { var item = saved[key]; if (item && typeof item === 'object') caseStore[key] = { status: item.status === 'included' || item.status === 'excluded' ? item.status : '', reason: typeof item.reason === 'string' ? item.reason.slice(0, 300) : '', favorite: item.favorite === true, snapshot: item.snapshot && item.snapshot.identity && item.snapshot.transaction && item.snapshot.source && item.snapshot.query ? item.snapshot : null }; });
   } catch (e) { storageOK = false; }
   function caseKey(r, kind) {
     var id = kind === 'pre' ? r[16] : r[13];
@@ -22,7 +22,7 @@
     return { capturedAt:new Date().toISOString(), identity:{kind:kind, season:id[0], countyCode:id[1], transactionId:id[2]}, source:ctx.source, query:query,
       transaction:{date:date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8), address:value(raw[0]), totalPriceNtd:value(raw[1]), officialUnitPriceNtdPerSqm:value(raw[2]), buildingAreaSqm:value(raw[3]), parkingAreaSqm:value(raw[4]), parkingPriceNtd:value(raw[5]), parkingType:value(raw[6]), remarks:value(raw[7]), buildingType:value(raw[8]), floor:value(raw[9]), completionDate:value(raw[10]), transactionTarget:value(raw[11]), unit:kind === 'pre' ? (r[12] || null) : (r[10] || null), layout:kind === 'pre' ? r[7] : r[5], unitPriceManPerPing:kind === 'pre' ? r[5] : r[3], netAreaPing:kind === 'pre' ? r[6] : r[4], specialFlags:kind === 'pre' ? r[10] : r[8]} };
   }
-  function persistCases() { try { localStorage.setItem('ps_case_notes_v1', JSON.stringify(caseStore)); storageOK = true; } catch (e) { storageOK = false; } }
+  function persistCases() { try { localStorage.setItem('ps_case_notes_v1', JSON.stringify(caseStore)); storageOK = true; } catch (e) { storageOK = false; } return storageOK; }
   function legacySource(kind, meta) {
     var names = {}; Object.keys(meta.flags || {}).forEach(function (name) { names[meta.flags[name]] = name; });
     function date(n) { var s = String(n); return s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8); }
@@ -83,7 +83,7 @@
     var key = caseKey(r, kind); if (!key) return '交易識別資料不足，無法安全註記';
     var item = caseStore[key] || { status:'', reason:'' }, name = prefix + '-' + i, candidate = snapshot(r, kind, prefix);
     if (candidate) { viewSnapshots[key + '|' + prefix] = candidate; if (caseStore[key] && !item.snapshot) { candidate.query = {kind:kind, originalSelectionContextAvailable:false, recoveredFrom:currentContext.query}; item.snapshot = candidate; persistCases(); } }
-    return '<div class="case-control" data-case-key="' + esc(key) + '" data-case-origin="' + prefix + '"><fieldset><legend class="sr-only">本筆納入或排除</legend><label><input type="radio" name="' + name + '" value="included" data-case-status' + (item.status === 'included' ? ' checked' : '') + '>納入</label><label><input type="radio" name="' + name + '" value="excluded" data-case-status' + (item.status === 'excluded' ? ' checked' : '') + '>排除</label></fieldset><label>原因<input type="text" maxlength="300" data-case-reason value="' + esc(item.reason) + '"></label><button type="button" data-case-clear>清除此筆</button></div>';
+    return '<div class="case-control" data-case-key="' + esc(key) + '" data-case-origin="' + prefix + '"><fieldset><legend class="sr-only">本筆納入或排除</legend><label><input type="radio" name="' + name + '" value="included" data-case-status' + (item.status === 'included' ? ' checked' : '') + '>納入</label><label><input type="radio" name="' + name + '" value="excluded" data-case-status' + (item.status === 'excluded' ? ' checked' : '') + '>排除</label></fieldset><label>原因<input type="text" maxlength="300" data-case-reason value="' + esc(item.reason) + '"></label><button type="button" data-case-favorite aria-pressed="' + !!item.favorite + '">' + (item.favorite ? '已收藏案例' : '收藏案例') + '</button> <button type="button" data-case-clear>清除註記</button></div>';
   }
   function bindCases(el) {
     function sync(key) {
@@ -92,18 +92,19 @@
         if (box.getAttribute('data-case-key') !== key) return;
         box.querySelectorAll('[data-case-status]').forEach(function (radio) { radio.checked = radio.value === item.status; });
         var reason = box.querySelector('[data-case-reason]'); if (reason !== document.activeElement) reason.value = item.reason;
+        var favorite = box.querySelector('[data-case-favorite]'); favorite.setAttribute('aria-pressed', !!item.favorite); favorite.textContent = item.favorite ? '已收藏案例' : '收藏案例';
       });
     }
     function save(key, patch, origin) {
       var item = caseStore[key] || { status:'', reason:'' }; Object.keys(patch).forEach(function (k) { item[k] = patch[k]; });
-      if (!item.status && !item.reason) delete caseStore[key]; else { if (!item.snapshot && viewSnapshots[key + '|' + origin]) item.snapshot = viewSnapshots[key + '|' + origin]; caseStore[key] = item; }
+      if (!item.status && !item.reason && !item.favorite) delete caseStore[key]; else { if (!item.snapshot && viewSnapshots[key + '|' + origin]) item.snapshot = viewSnapshots[key + '|' + origin]; caseStore[key] = item; }
       persistCases(); el.dispatchEvent(new Event('casechange'));
       el.querySelectorAll('.case-storage').forEach(function (notice) { notice.textContent = storageOK ? '納入／排除與原因只存此瀏覽器；清除瀏覽器資料可能遺失。' : '瀏覽器儲存不可用，註記僅保留在目前頁面，重新整理會遺失。'; });
       sync(key);
     }
     el.addEventListener('change', function (event) { var target = event.target, box = target.closest('[data-case-key]'); if (box && target.hasAttribute('data-case-status')) save(box.getAttribute('data-case-key'), { status:target.value }, box.getAttribute('data-case-origin')); });
     el.addEventListener('input', function (event) { var target = event.target, box = target.closest('[data-case-key]'); if (box && target.hasAttribute('data-case-reason')) save(box.getAttribute('data-case-key'), { reason:target.value }, box.getAttribute('data-case-origin')); });
-    el.addEventListener('click', function (event) { var target = event.target, box = target.closest('[data-case-key]'); if (box && target.hasAttribute('data-case-clear')) { event.preventDefault(); save(box.getAttribute('data-case-key'), { status:'', reason:'' }, box.getAttribute('data-case-origin')); } });
+    el.addEventListener('click', function (event) { var target = event.target, box = target.closest('[data-case-key]'); if (box && target.hasAttribute('data-case-favorite')) { event.preventDefault(); var key = box.getAttribute('data-case-key'); save(key, {favorite:!(caseStore[key] && caseStore[key].favorite)}, box.getAttribute('data-case-origin')); } else if (box && target.hasAttribute('data-case-clear')) { event.preventDefault(); save(box.getAttribute('data-case-key'), { status:'', reason:'' }, box.getAttribute('data-case-origin')); } });
   }
   function attributes(r, kind) {
     var pre = kind === 'pre', year = pre ? r[14] : r[7], transaction = pre ? r[15] : r[12];
@@ -152,7 +153,7 @@
     var matches = similar(rows, kind, subject), names = { yes:'有車位', no:'無車位', unknown:'不詳', '':'不限定' };
     var h = '<section class="subject-compare"><details' + (subject ? ' open' : '') + '><summary>本案與相近成交</summary><form class="subject-form"><div class="filter-grid"><label>本案開價（萬）<input name="ask" type="number" min="0.01" step="0.01" required value="' + (subject ? esc(subject.ask) : '') + '"></label><label>本案不含車位坪數<input name="area" type="number" min="0.01" step="0.01" required value="' + (subject ? esc(subject.area) : '') + '"></label><label>車位條件<select name="parking">' + [['','不限定'],['yes','有車位'],['no','無車位'],['unknown','不詳']].map(function (x) { return '<option value="' + x[0] + '"' + (subject && subject.parking === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label></div><div class="filter-actions"><button type="submit">查看相近成交</button><button type="button" data-reset-subject>清除本案</button></div></form><p class="note">資料只留在目前瀏覽器頁面，不上傳、不放網址；關閉或重新整理頁面後清除。相近條件為本案坪數上下 20%，車位依選擇篩選，並沿用目前明細篩選；僅供人工比較，不提供估價或合理價結論。</p>';
     if (subject) {
-      h += '<div class="subject-summary"><strong>本案開價 ' + esc(subject.ask) + ' 萬</strong>｜不含車位 ' + esc(subject.area) + ' 坪｜車位：' + names[subject.parking] + '｜單價與車位拆分：待確認</div><p class="note">相近成交 ' + matches.length + ' 筆；坪數 ' + (subject.area * 0.8).toFixed(2) + '～' + (subject.area * 1.2).toFixed(2) + ' 坪。</p>';
+      h += '<div class="subject-summary"><strong>' + (subject.ask == null ? '本案開價未提供（不儲存）' : '本案開價 ' + esc(subject.ask) + ' 萬') + '</strong>｜不含車位 ' + esc(subject.area) + ' 坪｜車位：' + names[subject.parking] + '｜單價與車位拆分：待確認</div><p class="note">相近成交 ' + matches.length + ' 筆；坪數 ' + (subject.area * 0.8).toFixed(2) + '～' + (subject.area * 1.2).toFixed(2) + ' 坪。</p>';
       h += matches.length ? table(matches.slice(0, limit || 50), kind, tags, 'data-similar-row') + (matches.length > (limit || 50) ? '<button type="button" class="more" data-more-similar>再顯示 50 筆相近成交</button>' : '') : '<p class="note">目前條件下資料期間內沒有符合的成交；不代表未售出或沒有價值。可放寬逐筆或車位條件。</p>';
     }
     return h + '</details></section>';
@@ -168,5 +169,5 @@
     form.onsubmit = function (event) { event.preventDefault(); var next = {}; new FormData(form).forEach(function (value, key) { if (value !== '') next[key] = value; }); state.filters = next; redraw(); };
     form.querySelector('[data-reset-filters]').onclick = function () { state.filters = {}; redraw(); };
   }
-  window.TransactionFilter = { filter:filtered, render:render, bind:bind, table:table, similar:similar, subjectView:subjectView, bindSubject:bindSubject, bindCases:bindCases, setContext:setContext, exportView:exportView, bindExport:bindExport };
+  window.TransactionFilter = { filter:filtered, render:render, bind:bind, table:table, similar:similar, subjectView:subjectView, bindSubject:bindSubject, bindCases:bindCases, setContext:setContext, exportView:exportView, bindExport:bindExport, getCases:function () { return JSON.parse(JSON.stringify(caseStore)); }, setFavorite:function (key, value) { var item = caseStore[key]; if (!item) return; item.favorite = value; if (!item.favorite && !item.status && !item.reason) delete caseStore[key]; return persistCases(); }, removeCase:function (key) { delete caseStore[key]; return persistCases(); } };
 })();

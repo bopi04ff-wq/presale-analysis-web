@@ -208,7 +208,7 @@
   function building(fid, id) {
     var p = P(), f = findDist(fid); if (!f) { p.$app.innerHTML = '<p>找不到行政區，連結可能已過期。' + p.noMatches() + ' <a href="#r">回列表</a></p>'; return; }
     p.$app.innerHTML = '<a class="back" href="#r-' + fid + '">← 回' + p.esc(f.d.n) + '</a><p class="loading">載入中…</p>';
-    sh(fid).then(function (arr) { if (location.hash.indexOf('#r-' + fid + '-' + id) !== 0) return; var i = -1; arr.forEach(function (x, k) { if (x.id === id) i = k; }); if (i < 0) { p.$app.innerHTML = '<p>找不到這棟建築，連結可能已過期。' + p.noMatches() + ' <a href="#r-' + fid + '">回列表</a></p>'; return; } drawBuilding(fid, f, arr[i], arr); }).catch(err);
+    sh(fid).then(function (arr) { if (location.hash.indexOf('#r-' + fid + '-' + id) !== 0) return; var i = -1; arr.forEach(function (x, k) { if (x.id === id) i = k; }); if (i < 0) { p.$app.innerHTML = '<p>找不到這棟建築，連結可能已過期。' + p.noMatches() + ' <a href="#r-' + fid + '">回列表</a></p>'; return; } var saved = window.Favorites.consumeFilter('resale', id, fid); if (saved) { R.bt.filterId=id; R.bt.filters=saved.filters; R.bt.excl=saved.excludeSpecial; R.bt.tab='list'; R.bt.subject=saved.similarity ? {ask:null,area:saved.similarity.area,parking:saved.similarity.parking} : null; } drawBuilding(fid, f, arr[i], arr); }).catch(err);
   }
   function drawBuilding(fid, f, b, arr) {
     var p = P(), B = R.bt, mask = R.idx.meta.excl;
@@ -216,13 +216,14 @@
     var rows = b.r.filter(function (r) { return !(B.excl && (r[8] & mask)); });
     var vals = rows.map(function (r) { return r[3]; }).filter(function (v) { return v != null && v > 0; });
     var counts = p.unitCounts(b.r, 3, 8, mask, B.excl, true);
-    var h = '<a class="back" href="#r-' + fid + '">← 回' + p.esc(f.d.n) + '</a><div class="phead"><h1>' + p.esc(b.a) + '</h1><div class="muted small">' + p.esc(f.c.n + f.d.n) + ' · ' + p.esc(b.ty) + (b.by ? ' · ' + (b.by + 1911) + ' 年完工（屋齡約 ' + (new Date().getFullYear() - 1911 - b.by) + ' 年）' : '') + '</div><button class="cmpbtn" id="rcmpthis" aria-pressed="' + selected(fid, b.id) + '">' + (selected(fid, b.id) ? '已加入比較' : '＋加入比較') + '</button></div>';
+    var h = '<a class="back" href="#r-' + fid + '">← 回' + p.esc(f.d.n) + '</a><div class="phead"><h1>' + p.esc(b.a) + '</h1><div class="muted small">' + p.esc(f.c.n + f.d.n) + ' · ' + p.esc(b.ty) + (b.by ? ' · ' + (b.by + 1911) + ' 年完工（屋齡約 ' + (new Date().getFullYear() - 1911 - b.by) + ' 年）' : '') + '</div><button class="cmpbtn" id="rcmpthis" aria-pressed="' + selected(fid, b.id) + '">' + (selected(fid, b.id) ? '已加入比較' : '＋加入比較') + '</button> <button class="cmpbtn" id="favBuilding" aria-pressed="' + window.Favorites.hasBuilding(fid,b.id) + '">' + (window.Favorites.hasBuilding(fid,b.id) ? '已收藏門牌' : '收藏門牌') + '</button><span id="favorite-status" class="note" role="status"></span></div>';
     h += '<div class="tiles"><div class="tile"><div class="k">單價中位數</div><div class="v">' + p.n1(p.median(vals)) + ' <small>萬/坪</small></div></div><div class="tile"><div class="k">單價計入／全部</div><div class="v">' + p.n0(counts.included) + ' <small>／ ' + p.n0(b.r.length) + '</small></div></div></div><p class="note sample-counts">單價統計：' + p.unitCountText(counts, FN) + '</p>';
     h += verdict(f, b, arr);
     h += '<div class="row"><label class="switch"><input id="bx" type="checkbox"' + (B.excl ? ' checked' : '') + '>排除特殊交易</label></div>';
     h += '<div class="tabs" role="tablist">' + [['trend', '走勢'], ['list', '成交明細'], ['pair', '轉手價差（' + (b.p.length + b.q.length) + '）'], ['about', '說明']].map(function (t) { return '<button class="tab" role="tab" data-t="' + t[0] + '" aria-selected="' + (B.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><div id="bp"></div>';
     p.$app.innerHTML = h;
     document.getElementById('rcmpthis').onclick = function () { toggleCompare(fid, b.id); drawBuilding(fid, f, b, arr); };
+    document.getElementById('favBuilding').onclick = function () { var ok=window.Favorites.toggleBuilding(fid,b,f), button=document.getElementById('favBuilding'), on=window.Favorites.hasBuilding(fid,b.id); button.setAttribute('aria-pressed',on); button.textContent=on ? '已收藏門牌' : '收藏門牌'; document.getElementById('favorite-status').textContent=ok ? '' : '瀏覽器儲存不可用，收藏可能無法保留。'; };
     document.getElementById('bx').onchange = function (e) { B.excl = e.target.checked; drawBuilding(fid, f, b, arr); };
     p.$app.querySelectorAll('[data-t]').forEach(function (x) { x.onclick = function () { B.tab = x.getAttribute('data-t'); B.listN = 60; drawBuilding(fid, f, b, arr); }; });
     var el = document.getElementById('bp');
@@ -269,7 +270,7 @@
     }).join('') + (a.length ? '' : '<p class="note">' + p.noMatches() + '</p>') + '</div>';
     var more = a.length > B.listN ? '<button class="more" id="lm">再顯示 60 筆（還有 ' + (a.length - B.listN) + ' 筆）</button>' : '';
     h += '<p class="note">單價＝（總價－車位價）÷（建物面積－車位面積），已換算為萬/坪。總價含車位。</p>';
-    el.innerHTML = tf.render(rows, 'resale', B.filters, b.r.length) + tf.exportView() + tf.subjectView(a, 'resale', B.subject, tags, B.subjectN) + (a.length ? tf.table(a.slice(0, B.listN), 'resale', tags) + '<details><summary>原有成交明細</summary>' + h + '</details>' + more : h); tf.bind(el, B, function () { B.listN = 60; redraw(); }); tf.bindSubject(el, B, redraw); tf.bindCases(el); tf.bindExport(el); var m = document.getElementById('lm'); if (m) m.onclick = function () { B.listN += 60; redraw(); };
+    el.innerHTML = tf.render(rows, 'resale', B.filters, b.r.length) + '<button type="button" data-save-filter>收藏目前篩選</button><span class="note" data-filter-status role="status"></span>' + tf.exportView() + tf.subjectView(a, 'resale', B.subject, tags, B.subjectN) + (a.length ? tf.table(a.slice(0, B.listN), 'resale', tags) + '<details><summary>原有成交明細</summary>' + h + '</details>' + more : h); tf.bind(el, B, function () { B.listN = 60; redraw(); }); tf.bindSubject(el, B, redraw); tf.bindCases(el); tf.bindExport(el); el.querySelector('[data-save-filter]').onclick = function () { var ok=window.Favorites.saveFilter({kind:'resale',districtCode:place.d.f,buildingId:b.id,name:place.c.n+place.d.n+' '+b.a,excludeSpecial:B.excl,filters:B.filters,similarity:B.subject ? {area:B.subject.area,parking:B.subject.parking} : null}); el.querySelector('[data-filter-status]').textContent=ok ? '已收藏篩選條件；本案開價不會儲存。' : '瀏覽器儲存不可用。'; }; var m = document.getElementById('lm'); if (m) m.onclick = function () { B.listN += 60; redraw(); };
   }
   function pairBlock(title, sub, list) {
     var p = P(); if (!list.length) return '';
