@@ -24,10 +24,24 @@
     return '<form class="transaction-filters"><details' + (Object.keys(values).length ? ' open' : '') + '><summary>篩選逐筆成交</summary><div class="filter-grid">' +
       input('from','成交日（起）','date') + input('to','成交日（迄）','date') + input('areaMin','坪數（最小）','number','0.1') + input('areaMax','坪數（最大）','number','0.1') + input('floorMin','樓層（最低）','number','1') + input('floorMax','樓層（最高）','number','1') + input('ageMin','成交時屋齡（最小）','number','1') + input('ageMax','成交時屋齡（最大）','number','1') + options('type','建物型態',choices('type')) + options('layout','格局（房／廳／衛）',choices('layout')) + options('parking','車位', [['yes','有車位'],['no','無車位'],['unknown','不詳']]) + '</div><div class="filter-actions"><button type="submit">套用篩選</button><button type="button" data-reset-filters>清除條件</button></div><p class="note">坪數為不含車位面積；屋齡以成交年份減完工年份概估。欄位缺漏不會符合數值條件；預售屋多未提供完工年份。車位依交易標的判斷，其他標示不詳。</p></details><p class="note filter-count">原始 ' + sourceTotal + ' 筆；既有特殊交易及房型條件後 ' + rows.length + ' 筆；逐筆篩選後 ' + count + ' 筆。篩選僅影響成交明細。</p></form>';
   }
+  function table(rows, kind, flagTags) {
+    var pre = kind === 'pre';
+    function number(v, suffix) { return typeof v === 'number' && isFinite(v) && v > 0 ? v.toLocaleString('en-US', { maximumFractionDigits: 1 }) + suffix : '資料不足'; }
+    function date(v) { var t = String(v); return t.slice(0,4) + '-' + t.slice(4,6) + '-' + t.slice(6,8); }
+    var h = '<div class="transaction-table-wrap" role="region" aria-label="逐筆比較表，可左右捲動" tabindex="0"><table class="transaction-table"><thead><tr><th scope="col">成交日</th><th scope="col">總價</th><th scope="col">單價</th><th scope="col">樓層</th><th scope="col">成交時屋齡</th><th scope="col">不含車位坪數</th><th scope="col">車位</th><th scope="col">特殊條件</th>' + (pre ? '<th scope="col">查看</th>' : '') + '</tr></thead><tbody>';
+    h += rows.map(function (r, i) {
+      var x = attributes(r, kind), amount = pre ? r[8] : r[6], parking = x.parking === 'yes' ? '有車位' : x.parking === 'no' ? '無車位（依交易標的）' : '待確認';
+      if (x.parking === 'yes') parking += amount > 0 ? '，' + number(amount, ' 萬') : '，金額待確認';
+      var flags = flagTags(pre ? r[10] : r[8]) || '未標記';
+      var note = pre ? r[11] : r[9];
+      return '<tr><td>' + date(x.date) + '</td><td>' + number(pre ? r[4] : r[2], ' 萬') + '</td><td>' + number(pre ? r[5] : r[3], ' 萬/坪') + '</td><td>' + (x.floor == null ? '不詳或整棟' : esc(x.floor) + ' 樓') + '</td><td>' + (x.age == null ? '不詳' : '約 ' + x.age + ' 年') + '</td><td>' + number(x.area, ' 坪') + '</td><td>' + esc(parking) + '</td><td>' + flags + (note ? '<br>備註（節錄）：' + esc(note) : '') + '</td>' + (pre ? '<td><button type="button" data-table-row="' + i + '">查看細節</button></td>' : '') + '</tr>';
+    }).join('');
+    return h + '</tbody></table></div><p class="note">總價含車位；單價及坪數不含車位。成交時屋齡按完工年份估算；車位金額未申報或無法拆分時待確認。特殊條件依資料及現有規則標記。</p>';
+  }
   function bind(el, state, redraw) {
     var form = el.querySelector('.transaction-filters');
     form.onsubmit = function (event) { event.preventDefault(); var next = {}; new FormData(form).forEach(function (value, key) { if (value !== '') next[key] = value; }); state.filters = next; redraw(); };
     form.querySelector('[data-reset-filters]').onclick = function () { state.filters = {}; redraw(); };
   }
-  window.TransactionFilter = { filter:filtered, render:render, bind:bind };
+  window.TransactionFilter = { filter:filtered, render:render, bind:bind, table:table };
 })();

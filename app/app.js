@@ -285,9 +285,10 @@
     h += a.slice(0, P.listN).map(function (r, i) {
       return '<div class="tx" data-i="' + i + '"><div class="a">' + esc(r[12]) + ' <span class="muted small">' + (r[1] != null ? r[1] + 'F' : '樓層不明') + '</span></div><div class="b">' + n0(r[4]) + ' 萬</div><div class="c">' + ds(r[0]) + ' · ' + (r[5] == null ? '單價資料不足' : n1(r[5]) + ' 萬/坪') + ' · ' + n1(r[6]) + ' 坪 · ' + esc(r[7]) + ' ' + flagTags(r[10]) + '</div></div>';
     }).join('') || '<p class="note">' + noMatches() + '</p>';
-    if (a.length > P.listN) h += '<button class="more" id="lm">再顯示 50 筆（還有 ' + n0(a.length - P.listN) + ' 筆）</button>';
-    el.innerHTML = tf.render(f, 'pre', P.filters, rows.length) + '<p class="note">依成交日新到舊排列，共 ' + n0(a.length) + ' 筆。點一筆看細節。</p>' + h;
+    var more = a.length > P.listN ? '<button class="more" id="lm">再顯示 50 筆（還有 ' + n0(a.length - P.listN) + ' 筆）</button>' : '';
+    el.innerHTML = tf.render(f, 'pre', P.filters, rows.length) + '<p class="note">依成交日新到舊排列，共 ' + n0(a.length) + ' 筆。</p>' + (a.length ? tf.table(a.slice(0, P.listN), 'pre', flagTags) + '<details><summary>原有成交明細</summary>' + h + '</details>' + more : h);
     tf.bind(el, P, function () { P.listN = 50; drawProject(p, rows); });
+    el.querySelectorAll('[data-table-row]').forEach(function (button) { button.onclick = function () { openSheet(a[+button.getAttribute('data-table-row')], 1); }; });
     var lm = document.getElementById('lm'); if (lm) lm.onclick = function () { P.listN += 50; drawProject(p, rows); };
     el.querySelectorAll('.tx').forEach(function (t) { t.onclick = function () { openSheet(a[+t.getAttribute('data-i')], 1); }; });
   }

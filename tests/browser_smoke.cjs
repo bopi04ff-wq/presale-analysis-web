@@ -56,6 +56,7 @@ async function run() {
         await page.locator('[data-tab="' + tab + '"]').click();
         assert.equal(await page.locator('[data-tab="' + tab + '"]').getAttribute('aria-selected'), 'true');
         assert.notEqual((await page.locator('#panel').innerText()).trim(), '');
+        if (tab === 'list' && await page.locator('#lm').count()) { const before = await page.locator('.transaction-table tbody tr').count(); await page.locator('#lm').click(); assert((await page.locator('.transaction-table tbody tr').count()) > before); }
       }
       await page.locator('#cmpThis').click();
       await page.locator('#go').click();
@@ -101,6 +102,10 @@ async function run() {
         assert.equal(await page.locator('[data-t="' + tab + '"]').getAttribute('aria-selected'), 'true');
         assert.notEqual((await page.locator('#bp').innerText()).trim(), '');
         if (tab === 'list') {
+          const table = page.locator('.transaction-table');
+          assert((await table.innerText()).includes('成交時屋齡'));
+          assert((await table.innerText()).includes('1,200 萬') && (await table.innerText()).includes('有車位，金額待確認'));
+          assert.equal(await table.locator('tbody tr').count(), 1);
           assert((await page.locator('.filter-count').innerText()).includes('原始 3 筆'));
           await page.locator('.transaction-filters summary').click();
           await page.locator('[name=parking]').selectOption('no');
@@ -164,6 +169,13 @@ async function run() {
       assert((await checkPage.locator('td.e').first().getAttribute('title')).includes('資料期間內沒有成交'));
       assert((await checkPage.locator('#panel').innerText()).includes('不代表未售出、沒有價值'));
       await checkPage.locator('[data-tab="list"]').click();
+      const preTable = checkPage.locator('.transaction-table');
+      assert((await preTable.innerText()).includes('特殊條件') && (await preTable.innerText()).includes('資料不足'));
+      await preTable.locator('[data-table-row]').first().click();
+      assert.equal(await checkPage.locator('#sheet').isVisible(), true);
+      await checkPage.locator('#ok').click();
+      const region = checkPage.locator('.transaction-table-wrap');
+      assert(await region.evaluate(el => el.scrollWidth >= el.clientWidth));
       await checkPage.locator('.transaction-filters summary').click();
       await checkPage.locator('[name=areaMin]').fill('29');
       await checkPage.locator('[name=areaMax]').fill('31');
