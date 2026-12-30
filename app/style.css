@@ -166,3 +166,5 @@ table.mx{border-collapse:separate;border-spacing:0;font-family:var(--mono);font-
 .saved-nav a+a{margin-left:14px}.guide h2{margin:20px 0 8px}.guide li{margin:8px 0}.guide-terms{margin:0}.guide-terms dt{font-weight:700;margin-top:14px}.guide-terms dd{margin:4px 0 0;color:var(--muted)}
 
 .chart-data{margin:8px 0}.chart-data summary{cursor:pointer;font-weight:700}.chart-table-wrap{overflow-x:auto;max-width:100%;margin:6px 0}.chart-table-wrap table{border-collapse:collapse;width:100%;min-width:480px;font-size:13px}.chart-table-wrap th,.chart-table-wrap td{border:1px solid var(--line);padding:6px;text-align:left}.chart-table-wrap caption{text-align:left;font-weight:700}.chartbox svg[role="slider"]{cursor:crosshair}
+
+.missing-tag{border:1px solid var(--warn);color:var(--warn);white-space:normal}.missing-notice{border-left:3px solid var(--warn);padding:7px 10px;background:var(--card)}

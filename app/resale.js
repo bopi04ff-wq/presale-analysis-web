@@ -81,7 +81,7 @@
       if (!current()) return;
       var h = '<div class="count-line">符合 ' + p.n0(total) + ' 個門牌</div><div class="list">';
       h += found.map(function (x) { var b = x.b, age = ageOf(b[4]), sc = b[7], summary = {included:sc[0],excluded:sc[1],missing:sc[2],reasons:sc[3]};
-        return '<a class="dcard" href="#r-' + b[0] + '-' + b[1] + '"><div><div class="nm">' + p.esc(b[2]) + '</div><div class="meta">' + p.esc(x.place.c.n + x.place.d.n) + ' · ' + p.esc(b[3]) + ' · ' + (age === null ? '屋齡不詳' : '屋齡約 ' + age + ' 年') + '</div><div class="meta sample-counts">單價：' + p.unitCountText(summary, FN) + '</div></div><div class="px"><b>' + p.n1(b[5]) + '</b> <span>萬/坪</span></div></a>';
+        return '<a class="dcard" href="#r-' + b[0] + '-' + b[1] + '"><div><div class="nm">' + p.esc(b[2]) + ' ' + window.DataQuality.tag(window.DataQuality.hasMissing(b[2],x.place.c.n,x.place.d.n)) + '</div><div class="meta">' + p.esc(x.place.c.n + x.place.d.n) + ' · ' + p.esc(b[3]) + ' · ' + (age === null ? '屋齡不詳' : '屋齡約 ' + age + ' 年') + '</div><div class="meta sample-counts">單價：' + p.unitCountText(summary, FN) + '</div></div><div class="px"><b>' + p.n1(b[5]) + '</b> <span>萬/坪</span></div></a>';
       }).join('') || '<p class="note">' + p.noMatches() + ' 試試其他路名、放寬屋齡或改選縣市；也可清除搜尋後選行政區。</p><button class="more" id="rsearchclear">清除搜尋並選行政區</button>';
       h += '</div>' + (total > R.searchShown ? '<button class="more" id="rsearchmore">再顯示 40 筆（還有 ' + p.n0(total - R.searchShown) + ' 筆）</button>' : '');
       results.innerHTML = h;
@@ -146,7 +146,7 @@
       function row(label, value) { return '<tr><td>' + label + '</td>' + data.map(function (x) { return '<td>' + (x.b ? value(x) : '資料已更新，查無此門牌；可能資料期間內沒有成交或記載不完整') + '</td>'; }).join('') + '</tr>'; }
       function valid(x) { return x.b.r.filter(function (r) { return !(r[8] & R.idx.meta.excl); }); }
       function med(x, i) { return p.median(valid(x).map(function (r) { return r[i]; }).filter(function (v) { return typeof v === 'number' && isFinite(v) && v > 0; })); }
-      var h = '<a class="back" href="#r">← 回中古屋列表</a><h1>中古屋比較</h1><p class="lede">依最近 8 季的門牌成交比較，已排除特殊交易。筆數少時，請查看個別成交。</p><div class="cmp-table"><table><thead><tr><th>項目</th>' + data.map(function (x, i) { return '<th>' + (x.b ? '<a href="#r-' + x.ref.f + '-' + x.ref.id + '">' + p.esc(x.b.a) + '</a>' : '資料不存在') + '<br><button class="cmpbtn" data-remove="' + i + '">移除</button></th>'; }).join('') + '</tr></thead><tbody>';
+      var h = '<a class="back" href="#r">← 回中古屋列表</a><h1>中古屋比較</h1><p class="lede">依最近 8 季的門牌成交比較，已排除特殊交易。筆數少時，請查看個別成交。</p><div class="cmp-table"><table><thead><tr><th>項目</th>' + data.map(function (x, i) { return '<th>' + (x.b ? '<a href="#r-' + x.ref.f + '-' + x.ref.id + '">' + p.esc(x.b.a) + '</a> ' + window.DataQuality.tag(window.DataQuality.hasMissing(x.b.a,x.dist.c.n,x.dist.d.n) || x.b.r.some(function (r) { return window.DataQuality.rowHasMissing(r,'resale'); })) : '資料不存在') + '<br><button class="cmpbtn" data-remove="' + i + '">移除</button></th>'; }).join('') + '</tr></thead><tbody>';
       h += row('所在地', function (x) { return p.esc(x.dist.c.n + x.dist.d.n); });
       h += row('建物型態', function (x) { return p.esc(x.b.ty); });
       h += row('完工年份', function (x) { return x.b.by ? (x.b.by + 1911) + ' 年' : '完工年份不詳'; });
@@ -220,7 +220,7 @@
     document.getElementById('rcnt').textContent = '符合 ' + p.n0(list.length) + ' 棟建築（只列有成交的門牌）';
     document.getElementById('rlist').innerHTML = list.slice(0, R.shown).map(function (x) {
       var b = x[0];
-      return '<a class="dcard" href="#r-' + fid + '-' + b.id + '"><div><div class="nm">' + p.esc(b.a) + '</div><div class="meta">' + p.esc(b.ty) + (b.by ? ' · ' + (b.by + 1911) + ' 年完工' : '') + ' · ' + b.t + ' 筆成交' + ((b.p.length + b.q.length) ? ' · <span class="tag mrt">' + (b.p.length + b.q.length) + ' 組轉手</span>' : '') + '</div><div class="meta sample-counts">單價：' + p.unitCountText(b.sc, FN) + '</div></div><div class="px"><b>' + p.n1(b.m) + '</b> <span>萬/坪</span></div></a>';
+      return '<a class="dcard" href="#r-' + fid + '-' + b.id + '"><div><div class="nm">' + p.esc(b.a) + ' ' + window.DataQuality.tag(window.DataQuality.hasMissing(b.a,b.ty)) + '</div><div class="meta">' + p.esc(b.ty) + (b.by ? ' · ' + (b.by + 1911) + ' 年完工' : '') + ' · ' + b.t + ' 筆成交' + ((b.p.length + b.q.length) ? ' · <span class="tag mrt">' + (b.p.length + b.q.length) + ' 組轉手</span>' : '') + '</div><div class="meta sample-counts">單價：' + p.unitCountText(b.sc, FN) + '</div></div><div class="px"><b>' + p.n1(b.m) + '</b> <span>萬/坪</span></div></a>';
     }).join('') || '<p class="note">' + p.noMatches() + '</p>';
     document.getElementById('rmore').innerHTML = list.length > R.shown ? '<button class="more" id="rmoreb">再顯示 40 棟（還有 ' + p.n0(list.length - R.shown) + ' 棟）</button>' : '';
     var mb = document.getElementById('rmoreb'); if (mb) mb.onclick = function () { R.shown += 40; drawBList(fid, arr); };
@@ -239,6 +239,7 @@
     var vals = rows.map(function (r) { return r[3]; }).filter(function (v) { return v != null && v > 0; });
     var counts = p.unitCounts(b.r, 3, 8, mask, B.excl, true);
     var h = '<a class="back" href="#r-' + fid + '">← 回' + p.esc(f.d.n) + '</a><div class="phead"><h1>' + p.esc(b.a) + '</h1><div class="muted small">' + p.esc(f.c.n + f.d.n) + ' · ' + p.esc(b.ty) + (b.by ? ' · ' + (b.by + 1911) + ' 年完工（屋齡約 ' + (new Date().getFullYear() - 1911 - b.by) + ' 年）' : '') + '</div><button class="cmpbtn" id="rcmpthis" aria-pressed="' + selected(fid, b.id) + '">' + (selected(fid, b.id) ? '已加入比較' : '＋加入比較') + '</button> <button class="cmpbtn" id="favBuilding" aria-pressed="' + window.Favorites.hasBuilding(fid,b.id) + '">' + (window.Favorites.hasBuilding(fid,b.id) ? '已收藏門牌' : '收藏門牌') + '</button><span id="favorite-status" class="note" role="status"></span></div>';
+    h += window.DataQuality.notice(window.DataQuality.hasMissing(b.a,b.ty,f.c.n,f.d.n) || b.r.some(function (r) { return window.DataQuality.rowHasMissing(r,'resale'); }));
     h += '<div class="tiles"><div class="tile"><div class="k">單價中位數</div><div class="v">' + p.n1(p.median(vals)) + ' <small>萬/坪</small></div></div><div class="tile"><div class="k">單價計入／全部</div><div class="v">' + p.n0(counts.included) + ' <small>／ ' + p.n0(b.r.length) + '</small></div></div></div><p class="note sample-counts">單價統計：' + p.unitCountText(counts, FN) + '</p>';
     h += verdict(f, b, arr);
     h += '<div class="row"><label class="switch"><input id="bx" type="checkbox"' + (B.excl ? ' checked' : '') + '>排除特殊交易</label></div>';

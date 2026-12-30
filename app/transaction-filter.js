@@ -20,7 +20,7 @@
     var date = String(r[0]), query = JSON.parse(JSON.stringify(ctx.query));
     if (prefix === 'similar' && ctx.similarity) query.similarity = ctx.similarity;
     return { capturedAt:new Date().toISOString(), identity:{kind:kind, season:id[0], countyCode:id[1], transactionId:id[2]}, source:ctx.source, query:query,
-      transaction:{date:date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8), address:value(raw[0]), totalPriceNtd:value(raw[1]), officialUnitPriceNtdPerSqm:value(raw[2]), buildingAreaSqm:value(raw[3]), parkingAreaSqm:value(raw[4]), parkingPriceNtd:value(raw[5]), parkingType:value(raw[6]), remarks:value(raw[7]), buildingType:value(raw[8]), floor:value(raw[9]), completionDate:value(raw[10]), transactionTarget:value(raw[11]), unit:kind === 'pre' ? (r[12] || null) : (r[10] || null), layout:kind === 'pre' ? r[7] : r[5], unitPriceManPerPing:kind === 'pre' ? r[5] : r[3], netAreaPing:kind === 'pre' ? r[6] : r[4], specialFlags:kind === 'pre' ? r[10] : r[8]} };
+      transaction:{date:date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8), qualityFlags:window.DataQuality.rowHasMissing(r,kind) || window.DataQuality.hasMissing(ctx.query.project,ctx.query.building,ctx.query.county,ctx.query.district) ? ['source_missing_character'] : [], address:value(raw[0]), totalPriceNtd:value(raw[1]), officialUnitPriceNtdPerSqm:value(raw[2]), buildingAreaSqm:value(raw[3]), parkingAreaSqm:value(raw[4]), parkingPriceNtd:value(raw[5]), parkingType:value(raw[6]), remarks:value(raw[7]), buildingType:value(raw[8]), floor:value(raw[9]), completionDate:value(raw[10]), transactionTarget:value(raw[11]), unit:kind === 'pre' ? (r[12] || null) : (r[10] || null), layout:kind === 'pre' ? r[7] : r[5], unitPriceManPerPing:kind === 'pre' ? r[5] : r[3], netAreaPing:kind === 'pre' ? r[6] : r[4], specialFlags:kind === 'pre' ? r[10] : r[8]} };
   }
   function persistCases() { try { localStorage.setItem('ps_case_notes_v1', JSON.stringify(caseStore)); storageOK = true; } catch (e) { storageOK = false; } return storageOK; }
   function legacySource(kind, meta) {
@@ -63,19 +63,19 @@
   function exportView() { return '<div class="case-export"><button type="button" data-export-json>下載案例 JSON</button><p class="note" data-export-status aria-live="polite"></p></div>'; }
   function bindExport(el) {
     var button = el.querySelector('[data-export-json]'), status = el.querySelector('[data-export-status]');
-    function refresh() { var keys = Object.keys(caseStore), missing = keys.filter(function (k) { return !caseStore[k].snapshot; }).length; status.textContent = '目前 ' + keys.length + ' 筆註記。' + (missing ? '其中 ' + missing + ' 筆為舊版註記；下載時會嘗試從目前資料補齊快照。' : '下載包含所有已註記案例及原始資料快照。'); }
+    function refresh() { var keys = Object.keys(caseStore), missing = keys.filter(function (k) { return !caseStore[k].snapshot; }).length, incomplete = keys.filter(function (k) { return window.DataQuality.snapshotHasMissing(caseStore[k].snapshot); }).length; status.textContent = '目前 ' + keys.length + ' 筆註記。' + (missing ? '其中 ' + missing + ' 筆為舊版註記；下載時會嘗試從目前資料補齊快照。' : '下載包含所有已註記案例及原始資料快照。') + (incomplete ? '其中 ' + incomplete + ' 筆來源可能缺字，請核對官方資料。' : ''); }
     button.onclick = async function () {
       var exportContext = currentContext, keys = Object.keys(caseStore); if (!keys.length) { status.textContent = '尚無註記案例，請先逐筆納入、排除或填寫原因。'; return; }
       if (keys.some(function (k) { return !caseStore[k].snapshot; })) {
         button.disabled = true; try { var missing = await recoverLegacy(status); if (missing.length) { status.textContent = '有 ' + missing.length + ' 筆舊版註記在目前資料中找不到，無法安全補齊；未下載。原資料可能已超出保留期間。'; return; } } catch (e) { status.textContent = '補齊舊版註記失敗，請檢查網路後重試；未下載。'; return; } finally { button.disabled = false; }
       }
-      var cases = keys.map(function (key) { var item = caseStore[key]; return {status:item.status === 'included' ? 'confirmed' : item.status === 'excluded' ? 'excluded' : 'pending', reason:item.reason, snapshot:item.snapshot}; });
+      var cases = keys.map(function (key) { var item = caseStore[key], frozen = JSON.parse(JSON.stringify(item.snapshot)), flags = Array.isArray(frozen.transaction.qualityFlags) ? frozen.transaction.qualityFlags.slice() : []; if (window.DataQuality.snapshotHasMissing(frozen) && flags.indexOf('source_missing_character') < 0) flags.push('source_missing_character'); frozen.transaction.qualityFlags = flags; return {status:item.status === 'included' ? 'confirmed' : item.status === 'excluded' ? 'excluded' : 'pending', reason:item.reason, snapshot:frozen}; });
       var sources = []; cases.forEach(function (item) { var json = JSON.stringify(item.snapshot.source); if (!sources.some(function (x) { return JSON.stringify(x) === json; })) sources.push(item.snapshot.source); });
       var query = JSON.parse(JSON.stringify(exportContext.query)); if (exportContext.similarity) query.similarity = exportContext.similarity;
       var result = { schemaVersion:'1.0.0', exportedAt:new Date().toISOString(), dataSources:sources, currentQuery:query, cases:cases };
       var url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], {type:'application/json;charset=utf-8'})), a = document.createElement('a');
       a.href = url; a.download = '實價行情簿-案例.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
-      status.textContent = '已下載 ' + cases.length + ' 筆案例；檔案只產生在此瀏覽器，請自行保管。';
+      var incomplete = cases.filter(function (item) { return window.DataQuality.snapshotHasMissing(item.snapshot); }).length; status.textContent = '已下載 ' + cases.length + ' 筆案例；檔案只產生在此瀏覽器，請自行保管。' + (incomplete ? '其中 ' + incomplete + ' 筆來源可能缺字，請核對官方資料。' : '');
     };
     el.addEventListener('casechange', refresh); refresh();
   }
@@ -138,7 +138,7 @@
       if (x.parking === 'yes') parking += amount > 0 ? '，' + number(amount, ' 萬') : '，金額待確認';
       var flags = flagTags(pre ? r[10] : r[8]) || '未標記';
       var note = pre ? r[11] : r[9];
-      return '<tr><td>' + date(x.date) + '</td><td>' + number(pre ? r[4] : r[2], ' 萬') + '</td><td>' + number(pre ? r[5] : r[3], ' 萬/坪') + '</td><td>' + (x.floor == null ? '不詳或整棟' : esc(x.floor) + ' 樓') + '</td><td>' + (x.age == null ? '不詳' : '約 ' + x.age + ' 年') + '</td><td>' + number(x.area, ' 坪') + '</td><td>' + esc(parking) + '</td><td>' + flags + (note ? '<br>備註（節錄）：' + esc(note) : '') + '</td><td>' + caseControl(r, kind, buttonAttr ? 'similar' : 'main', i) + '</td>' + (pre ? '<td><button type="button" ' + (buttonAttr || 'data-table-row') + '="' + i + '">查看細節</button></td>' : '') + '</tr>';
+      return '<tr><td>' + date(x.date) + '</td><td>' + number(pre ? r[4] : r[2], ' 萬') + '</td><td>' + number(pre ? r[5] : r[3], ' 萬/坪') + '</td><td>' + (x.floor == null ? '不詳或整棟' : esc(x.floor) + ' 樓') + '</td><td>' + (x.age == null ? '不詳' : '約 ' + x.age + ' 年') + '</td><td>' + number(x.area, ' 坪') + '</td><td>' + esc(parking) + '</td><td>' + flags + (note ? '<br>備註（節錄）：' + esc(note) : '') + ' ' + window.DataQuality.tag(window.DataQuality.rowHasMissing(r,kind)) + '</td><td>' + caseControl(r, kind, buttonAttr ? 'similar' : 'main', i) + '</td>' + (pre ? '<td><button type="button" ' + (buttonAttr || 'data-table-row') + '="' + i + '">查看細節</button></td>' : '') + '</tr>';
     }).join('');
     return h + '</tbody></table></div><p class="note case-storage">' + (storageOK ? '納入／排除與原因只存此瀏覽器；清除瀏覽器資料可能遺失。' : '瀏覽器儲存不可用，註記僅保留在目前頁面，重新整理會遺失。') + '</p><p class="note">總價含車位；單價及坪數不含車位。成交時屋齡按完工年份估算；車位金額未申報或無法拆分時待確認。特殊條件依資料及現有規則標記。</p>';
   }

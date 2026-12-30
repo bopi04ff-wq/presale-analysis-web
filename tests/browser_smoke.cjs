@@ -469,6 +469,48 @@ async function run() {
       await allPage.locator('#rsearchclear').waitFor({timeout:30000});
       assert.equal(allRequests.length, 6); assert.deepEqual(allErrors, []); await allContext.close();
       console.log('PASS browser ' + width + 'px: scoped search, six-county progress, shared request, empty state and retry');
+
+      // Missing-character warnings retain the source text and follow cases into export and favorites.
+      const qualityContext = await browser.newContext({ viewport: { width, height: 850 } });
+      const qp = await qualityContext.newPage(), qualityErrors = [];
+      qp.on('pageerror', error => qualityErrors.push(error.message));
+      await qualityContext.route('https://**', route => route.abort());
+      const missingProject = {...project,id:'deadbeef',c:'z',cn:'測試市',d:'測試區',n:'合成?建案',a:'測試?路',t:10,lo:date,hi:date,latest:date};
+      const missingRow = row(2,10,0); missingRow[12]='A?戶'; missingRow[17][0]='測試?路'; missingRow[17][7]='';
+      await qualityContext.route('**/data/index.json', route => route.fulfill({json:{...pre,projects:[missingProject]}}));
+      await qualityContext.route('**/data/z.json', route => route.fulfill({json:[{id:missingProject.id,rows:[missingRow]}]}));
+      await qp.goto(base); await qp.locator('#q').fill('合成?建案');
+      await qp.locator('.card .missing-tag').waitFor();
+      assert((await qp.locator('.card').innerText()).includes('合成?建案'));
+      await qp.locator('.card a').click(); await qp.locator('.missing-notice').waitFor();
+      assert((await qp.locator('.missing-notice').innerText()).includes('勿自行補字'));
+      assert.deepEqual(await qp.evaluate(() => ['正常名稱','甲?乙','甲？乙','甲�乙'].map(x => DataQuality.hasMissing(x))), [false,true,true,true]);
+      await qp.locator('#favProject').click(); await qp.locator('[data-tab=list]').click();
+      assert(await qp.locator('.transaction-table .missing-tag').count());
+      await qp.locator('.transaction-table [data-table-row]').click(); assert(await qp.locator('#sheet .missing-notice').isVisible()); await qp.locator('#ok').click();
+      await qp.locator('.case-control [data-case-favorite]').click();
+      await qp.evaluate(() => { const v=JSON.parse(localStorage.getItem('ps_case_notes_v1')); delete v[Object.keys(v)[0]].snapshot.transaction.qualityFlags; localStorage.setItem('ps_case_notes_v1',JSON.stringify(v)); });
+      await qp.reload(); await qp.locator('[data-tab=list]').click();
+      assert((await qp.locator('[data-export-status]').innerText()).includes('來源可能缺字'));
+      const [qualityDownload] = await Promise.all([qp.waitForEvent('download'), qp.locator('[data-export-json]').click()]);
+      const qualityExport = JSON.parse(fs.readFileSync(await qualityDownload.path(),'utf8'));
+      assert(qualityExport.cases[0].snapshot.transaction.qualityFlags.includes('source_missing_character'));
+      assert.equal(qualityExport.cases[0].snapshot.transaction.address,'測試?路');
+      await qp.goto(base+'#favorites'); assert((await qp.locator('body').innerText()).includes('資料可能缺字'));
+      await qp.goto(base+'#p-'+missingProject.id); await qp.locator('#cmpThis').click(); await qp.locator('#go').click();
+      await qp.locator('.cmp-table .missing-tag').waitFor();
+
+      const markedBuilding = JSON.parse(JSON.stringify(buildings[0])); markedBuilding.a='合成?門牌';
+      const cleanMarked = markedBuilding.r.find(r => !(r[8] & resale.meta.excl)); cleanMarked[14][0]='測試?路';
+      const sc=markedBuilding.sc, compactSummary=[sc.included,sc.excluded,sc.missing,sc.reasons];
+      await qualityContext.route('**/data/r/search-v2-' + resale.counties[0].c + '.json', route => route.fulfill({json:[[district.f,markedBuilding.id,markedBuilding.a,markedBuilding.ty,markedBuilding.by,markedBuilding.m,markedBuilding.k,compactSummary]]}));
+      await qualityContext.route('**/data/r/' + district.f + '.json', route => route.fulfill({json:[markedBuilding]}));
+      await qp.goto(base+'#r'); await qp.locator('#rglobalcounty').selectOption(resale.counties[0].c); await qp.locator('#rglobalq').fill('合成?');
+      await qp.locator('#rsearchresults .missing-tag').waitFor(); await qp.locator('#rsearchresults a').click();
+      await qp.locator('.missing-notice').waitFor(); await qp.locator('[data-t=list]').click(); assert(await qp.locator('.transaction-table .missing-tag').count());
+      await qp.locator('#rcmpthis').click(); await qp.locator('#rcompare').click(); await qp.locator('.cmp-table .missing-tag').waitFor();
+      assert.deepEqual(qualityErrors, []); await qualityContext.close();
+      console.log('PASS browser ' + width + 'px: missing-character warning, preserved text, comparison, favorites and export');
     }
   } finally {
     if (browser) await browser.close();

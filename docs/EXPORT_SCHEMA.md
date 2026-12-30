@@ -18,7 +18,9 @@
 - `snapshot.identity`: `kind`、政府資料 `season`、`countyCode` 和 `transactionId`。政府編號跨季度可能重複，四欄共同辨識，不能只用編號。
 - `snapshot.source`: 選取時的來源產製日、期間、單價與坪數公式、特殊交易旗標字典及排除規則版本；同根物件 `dataSources` 對應項。
 - `snapshot.query`: 選取時所在建案／門牌、區域、特殊交易開關、房型及逐筆篩選；從相近表選取時另有 `similarity`。舊版註記若從目前資料補快照，原選取條件與當時數值無法復原；補的是目前公開資料，`originalSelectionContextAvailable` 為 `false`，`recoveredFrom` 是補快照時的條件，不可當作原條件。
-- `snapshot.transaction`: `date`、政府提供的 `address`、`totalPriceNtd`、`officialUnitPriceNtdPerSqm`、`buildingAreaSqm`、`parkingAreaSqm`、`parkingPriceNtd`、`parkingType`、`buildingType`、`floor`、`completionDate`、`transactionTarget`、`unit`、`layout`、`unitPriceManPerPing`、`netAreaPing` 和 `specialFlags`。原始數值欄位以字串保留政府值；空值為 `null`，不得當成 0。日期為 ISO 日期；面積原始單位平方公尺，衍生坪數及萬元／坪四捨五入至一位。
+- `snapshot.transaction`: `date`、政府提供的 `address`、`totalPriceNtd`、`officialUnitPriceNtdPerSqm`、`buildingAreaSqm`、`parkingAreaSqm`、`parkingPriceNtd`、`parkingType`、`buildingType`、`floor`、`completionDate`、`transactionTarget`、`unit`、`layout`、`qualityFlags`、`unitPriceManPerPing`、`netAreaPing` 和 `specialFlags`。原始數值欄位以字串保留政府值；空值為 `null`，不得當成 0。日期為 ISO 日期；面積原始單位平方公尺，衍生坪數及萬元／坪四捨五入至一位。
+
+`qualityFlags` 為資料品質提醒陣列；`source_missing_character` 表示來源名稱或欄位含「?」、全形問號或替代字元，可能缺字，應回查官方資料而非猜測。較早快照匯出時會依原始欄位補上此提醒，原始內容不變。
 
 `specialFlags` 為整數位元旗標，對照該筆 `snapshot.source.flagNames`；排除判斷為 `specialFlags & exclusionMask`。此旗標為系統依規則判讀，並非政府正式結論。總價含車位；政府單價欄位換算成萬元／坪，並非對開價自行估算。車位金額 0、缺漏或未能拆分不能推定為無車位。
 
@@ -42,7 +44,7 @@
       "identity": {"kind": "pre", "season": "example-season", "countyCode": "z", "transactionId": "example-id"},
       "source": {"kind": "pre", "built": "2026-12-30", "period": {"from": "2024-07-01", "to": "2026-12-01"}, "exclusionRuleVersion": "presale-2026-12-30-v1", "exclusionMask": 511, "flagNames": {"1": "親友交易"}, "unitPriceFormula": "政府單價換算", "netAreaFormula": "面積換算"},
       "query": {"kind": "pre", "projectId": "example", "county": "測試市", "district": "測試區", "project": "合成建案", "excludeSpecial": true, "room": "all", "filters": {}},
-      "transaction": {"date": "2026-01-01", "address": "測試路 1 號", "totalPriceNtd": "10000000", "officialUnitPriceNtdPerSqm": "100000", "buildingAreaSqm": "100", "parkingAreaSqm": null, "parkingPriceNtd": null, "parkingType": null, "remarks": null, "buildingType": "住宅大樓", "floor": "二層", "completionDate": null, "transactionTarget": "房地(土地+建物)", "unit": "A棟1號", "layout": "2/1/1", "unitPriceManPerPing": 33.1, "netAreaPing": 30.3, "specialFlags": 0}
+      "transaction": {"date": "2026-01-01", "qualityFlags": [], "address": "測試路 1 號", "totalPriceNtd": "10000000", "officialUnitPriceNtdPerSqm": "100000", "buildingAreaSqm": "100", "parkingAreaSqm": null, "parkingPriceNtd": null, "parkingType": null, "remarks": null, "buildingType": "住宅大樓", "floor": "二層", "completionDate": null, "transactionTarget": "房地(土地+建物)", "unit": "A棟1號", "layout": "2/1/1", "unitPriceManPerPing": 33.1, "netAreaPing": 30.3, "specialFlags": 0}
     }
   }]
 }

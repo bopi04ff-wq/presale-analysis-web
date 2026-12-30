@@ -181,7 +181,7 @@
     document.getElementById('cnt').textContent = '符合 ' + n0(a.length) + ' 個建案';
     el.innerHTML = a.slice(0, S.shown).map(function (p) {
       var on = S.cmp.indexOf(p.id) >= 0;
-      return '<div class="card" data-id="' + p.id + '"><div><div class="nm"><a href="#p-' + p.id + '" style="color:inherit;text-decoration:none">' + esc(p.n) + '</a></div><div class="meta">' + esc(p.cn + ' ' + p.d) + ' · ' + n0(p.t) + ' 筆' + (p.mrt ? ' <span class="tag mrt">本區有捷運站</span>' : '') + '</div><div class="meta sample-counts">單價：' + unitCountText(p.sc, FLAGNAME) + '</div></div>' +
+      return '<div class="card" data-id="' + p.id + '"><div><div class="nm"><a href="#p-' + p.id + '" style="color:inherit;text-decoration:none">' + esc(p.n) + '</a> ' + window.DataQuality.tag(window.DataQuality.hasMissing(p.n,p.a,p.cn,p.d)) + '</div><div class="meta">' + esc(p.cn + ' ' + p.d) + ' · ' + n0(p.t) + ' 筆' + (p.mrt ? ' <span class="tag mrt">本區有捷運站</span>' : '') + '</div><div class="meta sample-counts">單價：' + unitCountText(p.sc, FLAGNAME) + '</div></div>' +
         '<div class="px"><b>' + n1(p.m) + '</b> <span>萬/坪</span></div>' +
         '<div class="spark">' + (p.s ? spark(p.s, 150, 30) : '<span class="small muted">成交少於 10 筆，不畫走勢</span>') + '<span style="flex:1"></span><button class="cmpbtn" data-cmp="' + p.id + '" aria-pressed="' + on + '">' + (on ? '已加入比較' : '＋比較') + '</button></div></div>';
     }).join('') || '<p class="note">' + noMatches() + ' 試試放寬條件，或取消「只看成交 10 筆以上」。</p>';
@@ -219,6 +219,7 @@
     var eligible = filt(rows, { excl: false, room: P.room }), counts = unitCounts(eligible, 5, 10, MASK, P.excl, false);
     var tot = f.map(function (r) { return r[4]; }), on = S.cmp.indexOf(p.id) >= 0;
     var h = '<a class="back" href="#">← 回建案列表</a><div class="phead"><h1>' + esc(p.n) + '</h1><div class="muted small">' + esc(p.cn + ' ' + p.d) + ' · ' + esc(p.a) + '</div><div>' + (p.mrt ? '<span class="tag mrt">本區有捷運站</span>' : '') + '<span class="tag">成交 ' + ds(p.lo) + ' ～ ' + ds(p.hi) + '</span> <button class="cmpbtn" id="cmpThis" aria-pressed="' + on + '">' + (on ? '已加入比較' : '＋加入比較') + '</button> <button class="cmpbtn" id="favProject" aria-pressed="' + window.Favorites.hasProject(p.id) + '">' + (window.Favorites.hasProject(p.id) ? '已收藏建案' : '收藏建案') + '</button><span id="favorite-status" class="note" role="status"></span></div></div>';
+    h += window.DataQuality.notice(window.DataQuality.hasMissing(p.n,p.a,p.cn,p.d) || rows.some(function (r) { return window.DataQuality.rowHasMissing(r,'pre'); }));
     h += '<div class="tiles"><div class="tile"><div class="k">單價中位數</div><div class="v">' + n1(median(vals)) + ' <small>萬/坪</small></div></div><div class="tile"><div class="k">單價 P10～P90</div><div class="v" style="font-size:16px">' + n1(quant(vals, .1)) + '～' + n1(quant(vals, .9)) + '</div></div>' +
       '<div class="tile"><div class="k">總價中位數</div><div class="v">' + n0(median(tot)) + ' <small>萬</small></div></div><div class="tile"><div class="k">單價計入／符合房型</div><div class="v">' + n0(counts.included) + ' <small>／ ' + n0(counts.total) + '</small></div></div></div>';
     h += '<p class="note sample-counts">單價統計（符合目前房型）：' + unitCountText(counts, FLAGNAME) + ' 其他房型未納入 ' + n0(rows.length - eligible.length) + ' 筆；總價另包含符合篩選但單價缺漏的資料。</p>';
@@ -298,7 +299,7 @@
   function bindDong(el, p, rows) { el.querySelectorAll('[data-dong]').forEach(function (b) { b.onclick = function () { S.proj.dong = b.getAttribute('data-dong'); drawProject(p, rows); }; }); }
   function openSheet(r, dup) {
     var s = document.getElementById('sheet'); s.hidden = false;
-    s.innerHTML = '<div class="box"><h2>' + esc(r[12]) + '</h2><div class="muted small">' + (r[1] != null ? r[1] + ' 樓' : '樓層不明') + (dup > 1 ? '　此戶有 ' + dup + ' 筆成交，這裡顯示最新一筆' : '') + '</div><div style="margin:8px 0">' + flagTags(r[10]) + '</div><dl class="kv">' +
+    s.innerHTML = '<div class="box"><h2>' + esc(r[12]) + '</h2>' + window.DataQuality.notice(window.DataQuality.rowHasMissing(r,'pre')) + '<div class="muted small">' + (r[1] != null ? r[1] + ' 樓' : '樓層不明') + (dup > 1 ? '　此戶有 ' + dup + ' 筆成交，這裡顯示最新一筆' : '') + '</div><div style="margin:8px 0">' + flagTags(r[10]) + '</div><dl class="kv">' +
       '<dt>成交日</dt><dd>' + ds(r[0]) + '</dd><dt>總價（含車位）</dt><dd>' + n0(r[4]) + ' 萬</dd><dt>單價（不含車位）</dt><dd>' + (r[5] == null ? '單價資料不足' : n1(r[5]) + ' 萬/坪') + '</dd><dt>室內加公設（不含車位）</dt><dd>' + n1(r[6]) + ' 坪</dd><dt>格局 房/廳/衛</dt><dd>' + esc(r[7]) + '</dd><dt>車位</dt><dd>' + (r[8] ? esc(r[9] || '') + ' ' + n0(r[8]) + ' 萬' : '資料未提供車位金額') + '</dd></dl>' +
       (r[11] ? '<p class="small muted">登記備註：' + esc(r[11]) + '</p>' : '') + '<button class="more" id="ok">關閉</button></div>';
     document.getElementById('ok').onclick = closeSheet; s.onclick = function (e) { if (e.target === s) closeSheet(); };
@@ -308,7 +309,7 @@
     var tf = window.TransactionFilter, a = tf.filter(f, 'pre', P.filters).slice().sort(function (x, y) { return y[0] - x[0]; }), h = '';
     tf.setContext({kind:'pre', source:{kind:'pre', built:S.meta.built, period:{from:ds(S.meta.date_min), to:ds(S.meta.date_max)}, exclusionRuleVersion:'presale-2026-12-30-v1', exclusionMask:MASK, flagNames:FLAGNAME, unitPriceFormula:'政府單價元/平方公尺 × 3.305785 ÷ 10000 = 萬/坪，四捨五入至一位', netAreaFormula:'(建物移轉總面積平方公尺 − 車位移轉總面積平方公尺) ÷ 3.305785，四捨五入至一位'}, query:{kind:'pre', projectId:p.id, county:p.cn, district:p.d, project:p.n, excludeSpecial:P.excl, room:P.room, filters:P.filters}, similarity:P.subject ? {areaPing:P.subject.area, tolerancePercent:20, parking:P.subject.parking} : null});
     h += a.slice(0, P.listN).map(function (r, i) {
-      return '<div class="tx" data-i="' + i + '"><div class="a">' + esc(r[12]) + ' <span class="muted small">' + (r[1] != null ? r[1] + 'F' : '樓層不明') + '</span></div><div class="b">' + n0(r[4]) + ' 萬</div><div class="c">' + ds(r[0]) + ' · ' + (r[5] == null ? '單價資料不足' : n1(r[5]) + ' 萬/坪') + ' · ' + n1(r[6]) + ' 坪 · ' + esc(r[7]) + ' ' + flagTags(r[10]) + '</div></div>';
+      return '<div class="tx" data-i="' + i + '"><div class="a">' + esc(r[12]) + ' ' + window.DataQuality.tag(window.DataQuality.rowHasMissing(r,'pre')) + ' <span class="muted small">' + (r[1] != null ? r[1] + 'F' : '樓層不明') + '</span></div><div class="b">' + n0(r[4]) + ' 萬</div><div class="c">' + ds(r[0]) + ' · ' + (r[5] == null ? '單價資料不足' : n1(r[5]) + ' 萬/坪') + ' · ' + n1(r[6]) + ' 坪 · ' + esc(r[7]) + ' ' + flagTags(r[10]) + '</div></div>';
     }).join('') || '<p class="note">' + noMatches() + '</p>';
     var more = a.length > P.listN ? '<button class="more" id="lm">再顯示 50 筆（還有 ' + n0(a.length - P.listN) + ' 筆）</button>' : '';
     el.innerHTML = tf.render(f, 'pre', P.filters, rows.length) + '<button type="button" data-save-filter>收藏目前篩選</button><span class="note" data-filter-status role="status"></span>' + tf.exportView() + tf.subjectView(a, 'pre', P.subject, flagTags, P.subjectN) + '<p class="note">依成交日新到舊排列，共 ' + n0(a.length) + ' 筆。</p>' + (a.length ? tf.table(a.slice(0, P.listN), 'pre', flagTags) + '<details><summary>原有成交明細</summary>' + h + '</details>' + more : h);
@@ -348,7 +349,7 @@
       var main = Object.keys(rc).sort(function (a, b) { return rc[b] - rc[a]; })[0] || '資料不足';
       var pk = all[k].filter(function (r) { return r[8] > 0 && !(r[10] & 8); }).map(function (r) { return r[8]; });
       var ok = pts.slice(0, 3), nw = pts.slice(-3), chg = pts.length >= 6 ? median(nw.map(function (x) { return x.med; })) / median(ok.map(function (x) { return x.med; })) - 1 : null;
-      return { p: p, f: f, vals: vals, sc: unitCounts(all[k], 5, 10, MASK, true, false), pts: pts, allPts: allPts, main: main, pk: median(pk), cancel: p.x / p.t, chg: chg, area: median(f.map(function (r) { return r[6]; })), tot: median(f.map(function (r) { return r[4]; })), color: COLORS[k] };
+      return { p: p, missing: window.DataQuality.hasMissing(p.n,p.a,p.cn,p.d) || all[k].some(function (r) { return window.DataQuality.rowHasMissing(r,'pre'); }), f: f, vals: vals, sc: unitCounts(all[k], 5, 10, MASK, true, false), pts: pts, allPts: allPts, main: main, pk: median(pk), cancel: p.x / p.t, chg: chg, area: median(f.map(function (r) { return r[6]; })), tot: median(f.map(function (r) { return r[4]; })), color: COLORS[k] };
     });
     var series = data.map(function (d) {
       var base = d.pts.length ? d.pts[0].med : null;
@@ -358,7 +359,7 @@
     h += '<div class="chartbox" id="cb">' + chartHTML({ width: 340, labels: M.map(ml), series: series, dots: false, valueLabel: S.cmpMode === 'idx' ? '指數（首個有效月＝100）' : '單價（萬/坪）', aria: '建案單價走勢比較' }) + '</div>';
     h += '<div class="legend">' + data.map(function (d) { return '<span><i class="dot" style="background:' + d.color + '"></i>' + esc(d.p.n) + '</span>'; }).join('') + '</div>';
     function row(label, fn) { return '<tr><td>' + label + '</td>' + data.map(function (d) { return '<td class="num">' + fn(d) + '</td>'; }).join('') + '</tr>'; }
-    h += '<div class="cmp-table"><table><thead><tr><th>比較項目</th>' + data.map(function (d) { return '<th><i class="dot" style="background:' + d.color + '"></i><a href="#p-' + d.p.id + '" style="color:inherit;text-decoration:none">' + esc(d.p.n) + '</a></th>'; }).join('') + '</tr></thead><tbody>' +
+    h += '<div class="cmp-table"><table><thead><tr><th>比較項目</th>' + data.map(function (d) { return '<th><i class="dot" style="background:' + d.color + '"></i><a href="#p-' + d.p.id + '" style="color:inherit;text-decoration:none">' + esc(d.p.n) + '</a> ' + window.DataQuality.tag(d.missing) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       row('所在', function (d) { return esc(d.p.cn + d.p.d); }) + row('單價計入／排除／缺漏', function (d) { return n0(d.sc.included) + '／' + n0(d.sc.excluded) + '／' + n0(d.sc.missing); }) + row('排除原因（可重複）', function (d) { return unitReasons(d.sc, FLAGNAME); }) + row('單價中位數 萬/坪', function (d) { return '<b>' + n1(median(d.vals)) + '</b>'; }) +
       row('單價 P10～P90', function (d) { return n1(quant(d.vals, .1)) + '～' + n1(quant(d.vals, .9)); }) + row('總價中位數 萬', function (d) { return n0(d.tot); }) + row('室內加公設中位數 坪', function (d) { return n1(d.area); }) +
       row('主力房型', function (d) { return d.main; }) + row('車位中位價 萬', function (d) { return d.pk == null ? '資料不足' : n0(d.pk); }) + row('已申報解約率', function (d) { return (d.cancel * 100).toFixed(1) + '%'; }) +
@@ -382,7 +383,7 @@
       '<dt>車位拆分</dt><dd>總價可能包含車位；車位金額或面積缺漏、為零或無法分拆時，不能推定沒有車位，也不能可靠推算本案單價。畫面會標示待確認，應向交易資料及權狀查證。</dd>' +
       '<dt>特殊交易</dt><dd>系統依公開資料欄位及備註等規則標記親友、店面、解約等情況；不同資料類型的排除規則不完全相同。規則可能漏判，沒有標記不保證交易條件一般。</dd>' +
       '<dt>轉手價差</dt><dd>後次與前次成交價的差額不是實際獲利或損失；稅費、仲介費、裝修、貸款成本及車位差異都可能影響結果，同戶配對也可能不確定。</dd></dl>' +
-      '<p class="note">本工具整理政府公開資料，僅供參考；交易前請核對完整登錄、權狀與實際屋況。</p></article>';
+      '<p class="note">本工具整理政府公開資料，僅供參考；名稱或地址的「?」等字元可能代表缺字，請核對官方資料，不要自行補字。交易前請核對完整登錄、權狀與實際屋況。</p></article>';
   }
 
   /* ---------- 路由 ---------- */
