@@ -94,6 +94,13 @@ class AppDataTests(unittest.TestCase):
             actual = {(row[0], row[1]): row for row in search}
             self.assertEqual(len(actual), len(search))
             self.assertEqual(actual, expected)
+            compact = read(DATA / "r" / ("search-v2-" + county["c"] + ".json"))
+            self.assertEqual(len(compact), len(search))
+            for row in compact:
+                original = expected[(row[0], row[1])]
+                summary = original[7]
+                self.assertEqual(row[:7], original[:7])
+                self.assertEqual(row[7], [summary["included"], summary["excluded"], summary["missing"], summary["reasons"]])
         self.assertEqual(index["meta"]["date_min"], min(dates))
         self.assertEqual(index["meta"]["date_max"], max(dates))
 

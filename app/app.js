@@ -371,7 +371,7 @@
   function renderGuide() {
     document.getElementById('tray').hidden = true; document.getElementById('dataTimes').hidden = true; document.getElementById('resaleNotice').hidden = true;
     $app.innerHTML = '<a class="back" href="#">← 回首頁</a><article class="guide"><h1>新手指南</h1><p class="lede">先找實際成交，再逐筆比較條件。資料只涵蓋指定期間，不能單靠單一數字判斷價格。</p>' +
-      '<h2>第一次使用</h2><ol><li><strong>找資料：</strong><a href="#">預售屋</a>搜尋建案；<a href="#r">中古屋</a>搜尋六都路名或門牌，也可先選行政區。沒有搜尋結果不代表未售出。</li>' +
+      '<h2>第一次使用</h2><ol><li><strong>找資料：</strong><a href="#">預售屋</a>搜尋建案；<a href="#r">中古屋</a>搜尋六都路名或門牌，可先選縣市減少載入量，也可先選行政區。沒有搜尋結果不代表未售出。</li>' +
       '<li><strong>看期間與筆數：</strong>先看資料涵蓋期間、產製日及最近成交日；最新月份可能尚未完整，樣本少時要更小心。圖表可用方向鍵選月份，或展開數字表。</li>' +
       '<li><strong>逐筆比較：</strong>開啟成交明細，用日期、坪數、樓層、屋齡、型態、格局與車位條件縮小範圍，查看特殊交易標記。</li>' +
       '<li><strong>整理案例：</strong>可填入本案開價與坪數，查看相近成交；逐筆標記納入、排除及原因。開價不會上傳、儲存或放進網址。</li>' +

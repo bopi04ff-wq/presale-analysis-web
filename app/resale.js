@@ -1,7 +1,7 @@
 // 中古屋（六都）：資料來自 data/r/index.json 與 data/r/<縣市代碼>_<區序>.json
 (function () {
   'use strict';
-  var R = { idx: null, shards: {}, searchShards: {}, searchQ: '', searchCounty: '', searchAge: 'all', searchShown: 40, searchVersion: 0, q: '', age: 'all', ty: '全部', sort: 'cnt', shown: 40, cmp: [], legacyNotice: false, bt: { tab: 'trend', excl: true, listN: 60 } };
+  var R = { idx: null, districts: {}, shards: {}, searchShards: {}, searchLoading: {}, searchQ: '', searchCounty: '', searchAge: 'all', searchShown: 40, searchVersion: 0, q: '', age: 'all', ty: '全部', sort: 'cnt', shown: 40, cmp: [], legacyNotice: false, bt: { tab: 'trend', excl: true, listN: 60 } };
   var FN = { 1: '親友/配偶等', 2: '預售屋分件', 4: '協議價購', 8: '政府標售', 16: '地清/繼承標售', 32: '僅車位', 64: '含公設保留地', 128: '畸零地/都更', 256: '農舍/農作物', 512: '含租約', 1024: '地上權', 2048: '債權債務', 4096: '增建/未登記', 8192: '含裝潢家具', 16384: '毛胚', 32768: '單價缺漏' };
   var INFO = 4096 | 8192 | 16384;   // 只提醒、不排除
   function P() { return window.PS; }
@@ -15,10 +15,7 @@
     if (R.shards[fid]) return Promise.resolve(R.shards[fid]);
     return P().fetchJSON('data/r/' + fid + '.json').then(function (a) { R.shards[fid] = a; return a; });
   }
-  function findDist(fid) {
-    for (var i = 0; i < R.idx.counties.length; i++) { var c = R.idx.counties[i]; for (var j = 0; j < c.d.length; j++) if (c.d[j].f === fid) return { c: c, d: c.d[j] }; }
-    return null;
-  }
+  function findDist(fid) { return R.districts[fid] || null; }
   function err(e) { P().$app.innerHTML = '<p>資料載入失敗：' + P().esc(e.message) + '。請重新整理。</p>'; }
   function latestDate(buildings) {
     var latest = 0;
@@ -40,7 +37,9 @@
   }
   function searchShard(c) {
     if (R.searchShards[c]) return Promise.resolve(R.searchShards[c]);
-    return P().fetchJSON('data/r/search-' + c + '.json').then(function (data) { R.searchShards[c] = data; return data; });
+    if (R.searchLoading[c]) return R.searchLoading[c];
+    R.searchLoading[c] = P().fetchJSON('data/r/search-v2-' + c + '.json').then(function (data) { delete R.searchLoading[c]; R.searchShards[c] = data; return data; }, function (error) { delete R.searchLoading[c]; throw error; });
+    return R.searchLoading[c];
   }
   function drawSearch() {
     var p = P(), q = normalize(R.searchQ), version = ++R.searchVersion;
@@ -49,25 +48,48 @@
     if (!q) { districts.hidden = false; results.innerHTML = ''; return; }
     districts.hidden = true;
     if (q.length < 2) { results.innerHTML = '<p class="note">請輸入至少兩個字搜尋路名或門牌。</p>'; return; }
-    results.innerHTML = '<p class="loading">正在搜尋門牌…</p>';
     var counties = R.idx.counties.filter(function (c) { return !R.searchCounty || R.searchCounty === c.c; });
-    Promise.all(counties.map(function (c) { return searchShard(c.c); })).then(function (arrays) {
-      if (version !== R.searchVersion || location.hash !== '#r' || !document.getElementById('rsearchresults')) return;
-      var found = [];
-      arrays.forEach(function (rows) { rows.forEach(function (b) {
-        var place = findDist(b[0]);
-        if (place && ageMatches(b[4], R.searchAge) && normalize(place.c.n + place.d.n + b[2]).indexOf(q) !== -1) found.push({ b: b, place: place });
-      }); });
-      var h = '<div class="count-line">符合 ' + p.n0(found.length) + ' 個門牌</div><div class="list">';
-      h += found.slice(0, R.searchShown).map(function (x) { var b = x.b, age = ageOf(b[4]);
-        return '<a class="dcard" href="#r-' + b[0] + '-' + b[1] + '"><div><div class="nm">' + p.esc(b[2]) + '</div><div class="meta">' + p.esc(x.place.c.n + x.place.d.n) + ' · ' + p.esc(b[3]) + ' · ' + (age === null ? '屋齡不詳' : '屋齡約 ' + age + ' 年') + '</div><div class="meta sample-counts">單價：' + p.unitCountText(b[7], FN) + '</div></div><div class="px"><b>' + p.n1(b[5]) + '</b> <span>萬/坪</span></div></a>';
-      }).join('') || '<p class="note">' + p.noMatches() + ' 請試試放寬條件或只輸入路名。</p>';
-      h += '</div>' + (found.length > R.searchShown ? '<button class="more" id="rsearchmore">再顯示 40 筆（還有 ' + p.n0(found.length - R.searchShown) + ' 筆）</button>' : '');
+    var arrays = new Array(counties.length), next = 0, loaded = 0, failed = false;
+    function current() { return version === R.searchVersion && location.hash === '#r' && document.getElementById('rsearchresults') === results; }
+    function progress(text, value) { if (!current()) return; results.innerHTML = '<p class="loading" role="status">' + p.esc(text) + '</p><progress max="' + counties.length + '" value="' + value + '" aria-label="搜尋資料載入進度"></progress>'; }
+    progress('正在載入門牌資料：0／' + counties.length + ' 個縣市', 0);
+    async function worker() {
+      while (current() && !failed && next < counties.length) {
+        var i = next++;
+        try { arrays[i] = await searchShard(counties[i].c); }
+        catch (e) { failed = true; throw e; }
+        if (!current() || failed) return;
+        loaded++; progress('正在載入門牌資料：' + loaded + '／' + counties.length + ' 個縣市', loaded);
+      }
+    }
+    Promise.all(Array.from({length:Math.min(2, counties.length)}, worker)).then(async function () {
+      if (!current() || failed) return;
+      progress('資料已載入，正在比對門牌…', counties.length);
+      var found = [], total = 0;
+      // 分段讓出主執行緒，輸入或變更條件可中止舊搜尋。
+      for (var rows of arrays) {
+        for (var start = 0; start < rows.length; start += 1500) {
+          if (!current()) return;
+          var end = Math.min(start + 1500, rows.length);
+          for (var j = start; j < end; j++) {
+            var b = rows[j], place = findDist(b[0]);
+            if (place && ageMatches(b[4], R.searchAge) && normalize(place.c.n + place.d.n + b[2]).indexOf(q) !== -1) { if (total < R.searchShown) found.push({ b:b, place:place }); total++; }
+          }
+          await new Promise(function (resolve) { setTimeout(resolve, 0); });
+        }
+      }
+      if (!current()) return;
+      var h = '<div class="count-line">符合 ' + p.n0(total) + ' 個門牌</div><div class="list">';
+      h += found.map(function (x) { var b = x.b, age = ageOf(b[4]), sc = b[7], summary = {included:sc[0],excluded:sc[1],missing:sc[2],reasons:sc[3]};
+        return '<a class="dcard" href="#r-' + b[0] + '-' + b[1] + '"><div><div class="nm">' + p.esc(b[2]) + '</div><div class="meta">' + p.esc(x.place.c.n + x.place.d.n) + ' · ' + p.esc(b[3]) + ' · ' + (age === null ? '屋齡不詳' : '屋齡約 ' + age + ' 年') + '</div><div class="meta sample-counts">單價：' + p.unitCountText(summary, FN) + '</div></div><div class="px"><b>' + p.n1(b[5]) + '</b> <span>萬/坪</span></div></a>';
+      }).join('') || '<p class="note">' + p.noMatches() + ' 試試其他路名、放寬屋齡或改選縣市；也可清除搜尋後選行政區。</p><button class="more" id="rsearchclear">清除搜尋並選行政區</button>';
+      h += '</div>' + (total > R.searchShown ? '<button class="more" id="rsearchmore">再顯示 40 筆（還有 ' + p.n0(total - R.searchShown) + ' 筆）</button>' : '');
       results.innerHTML = h;
       var more = document.getElementById('rsearchmore'); if (more) more.onclick = function () { R.searchShown += 40; drawSearch(); };
+      var clear = document.getElementById('rsearchclear'); if (clear) clear.onclick = function () { R.searchQ = ''; R.searchShown = 40; document.getElementById('rglobalq').value = ''; drawSearch(); };
     }).catch(function () {
-      if (version !== R.searchVersion || location.hash !== '#r') return;
-      results.innerHTML = '<p class="note">門牌資料載入失敗，請重試。</p><button class="more" id="rsearchretry">重新搜尋</button>';
+      if (!current()) return;
+      results.innerHTML = '<p class="note">門牌資料載入失敗，尚未完成搜尋。請檢查網路並重新搜尋，或先選縣市縮小範圍。</p><button class="more" id="rsearchretry">重新搜尋</button>';
       document.getElementById('rsearchretry').onclick = drawSearch;
     });
   }
@@ -143,7 +165,7 @@
   /* ---------- 首頁：縣市 → 行政區 ---------- */
   function home() {
     var p = P(), m = R.idx.meta, ms = m.months, h = seg('res') + '<h1>中古屋行情：搜尋門牌或選行政區</h1><p class="lede">六都（臺北、新北、桃園、臺中、臺南、高雄）共 ' + p.n0(m.rows) + ' 筆住宅成屋成交，交易日 ' + p.ml(ms[0]) + ' 起。中古屋登記資料沒有社區名稱，所以依行政區與門牌整理；預售屋首次登記、車位單賣已不計入。</p>';
-    h += '<div class="search"><input id="rglobalq" type="search" placeholder="搜尋六都路名或門牌，如德惠街12號" value="' + p.esc(R.searchQ) + '" aria-label="搜尋六都路名或門牌"></div><div class="row"><select id="rglobalcounty" aria-label="搜尋縣市"><option value="">全部六都</option>' + R.idx.counties.map(function (c) { return '<option value="' + p.esc(c.c) + '"' + (R.searchCounty === c.c ? ' selected' : '') + '>' + p.esc(c.n) + '</option>'; }).join('') + '</select><select id="rglobalage" aria-label="搜尋屋齡">' + ageOptions(R.searchAge) + '</select></div><p class="note">屋齡以完工年份估算；不詳者僅顯示在「全部屋齡」或「屋齡不詳」。門牌僅包含資料期間有成交者。</p><div id="rsearchresults" aria-live="polite"></div><div id="rdistricts">';
+    h += '<div class="row"><label for="rglobalcounty">搜尋範圍</label><select id="rglobalcounty" aria-label="搜尋縣市"><option value="">全部六都</option>' + R.idx.counties.map(function (c) { return '<option value="' + p.esc(c.c) + '"' + (R.searchCounty === c.c ? ' selected' : '') + '>' + p.esc(c.n) + '</option>'; }).join('') + '</select><select id="rglobalage" aria-label="搜尋屋齡">' + ageOptions(R.searchAge) + '</select></div><p class="note">可先選縣市，只載入該縣市的門牌資料。屋齡依完工年份估算；不詳者可選「屋齡不詳」。門牌僅包含資料期間有成交者。</p><div class="search"><input id="rglobalq" type="search" placeholder="搜尋路名或門牌，如德惠街12號" value="' + p.esc(R.searchQ) + '" aria-label="搜尋路名或門牌"></div><div id="rsearchresults" aria-live="polite"></div><div id="rdistricts">';
     R.idx.counties.forEach(function (c) {
       h += '<h2 style="font-size:18px;margin:18px 0 6px">' + p.esc(c.n) + '</h2><div class="list">';
       c.d.forEach(function (d) {
@@ -311,7 +333,7 @@
   function ensure(h) {
     if (R.idx) return route(h);
     P().$app.innerHTML = '<p class="loading">載入中古屋資料…</p>';
-    P().fetchJSON('data/r/index.json').then(function (d) { R.idx = d; loadCompare(); if (location.hash.replace(/^#/, '') === h) route(h); }).catch(err);
+    P().fetchJSON('data/r/index.json').then(function (d) { R.idx = d; d.counties.forEach(function (c) { c.d.forEach(function (district) { R.districts[district.f] = {c:c,d:district}; }); }); loadCompare(); if (location.hash.replace(/^#/, '') === h) route(h); }).catch(err);
   }
   window.PSR = { seg: seg, route: ensure };
 })();

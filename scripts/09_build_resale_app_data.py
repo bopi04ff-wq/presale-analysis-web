@@ -90,8 +90,12 @@ for (cc, cn, d), blds in sorted(D.items(), key=lambda kv: (kv[0][0], -sum(len(b[
 index["counties"] = list(cmap.values())
 index["meta"]["rows"] = tot_rows
 for cc, entries in search.items():
+    # 舊版網址保留，避免已開啟舊版頁面的使用者遇到欄位格式不相容。
     with open(os.path.join(OUT, "search-" + cc + ".json"), "w", encoding="utf-8") as fh:
         json.dump(entries, fh, ensure_ascii=False, separators=(",", ":"))
+    compact = [entry[:7] + [[entry[7]["included"], entry[7]["excluded"], entry[7]["missing"], entry[7]["reasons"]]] for entry in entries]
+    with open(os.path.join(OUT, "search-v2-" + cc + ".json"), "w", encoding="utf-8") as fh:
+        json.dump(compact, fh, ensure_ascii=False, separators=(",", ":"))
 json.dump(index, open(os.path.join(OUT, "index.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 tot = sum(os.path.getsize(os.path.join(OUT, x)) for x in os.listdir(OUT))
 print("districts", sum(len(c["d"]) for c in index["counties"]), "rows", tot_rows, "files", len(os.listdir(OUT)), "bytes", tot, "max", max(os.path.getsize(os.path.join(OUT, x)) for x in os.listdir(OUT)))

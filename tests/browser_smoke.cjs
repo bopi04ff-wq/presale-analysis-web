@@ -14,6 +14,8 @@ const district = resale.counties.flatMap(c => c.d)[0];
 const buildings = read('r/' + district.f + '.json');
 const building = buildings[0];
 const formatDate = value => String(value).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
+const normalizeSearch = value => String(value || '').normalize('NFKC').replace(/台/g, '臺').replace(/\s+/g, '').toLowerCase();
+const globalSearchCount = resale.counties.reduce((sum, county) => { const byCode = Object.fromEntries(county.d.map(d => [d.f,d])); return sum + read('r/search-v2-' + county.c + '.json').filter(row => byCode[row[0]] && normalizeSearch(county.n + byCode[row[0]].n + row[2]).includes(normalizeSearch(building.a))).length; }, 0);
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8' };
 const server = http.createServer((req, res) => {
@@ -112,6 +114,10 @@ async function run() {
       await page.locator('#rglobalq').fill(building.a);
       const result = page.locator('#rsearchresults a[href="#r-' + district.f + '-' + building.id + '"]');
       await result.waitFor({ timeout: 30000 });
+      assert((await page.locator('#rsearchresults .count-line').innerText()).includes(globalSearchCount.toLocaleString('en-US')));
+      const searchSummary = await result.locator('.sample-counts').innerText();
+      assert(searchSummary.includes('計入 ' + building.sc.included.toLocaleString('en-US') + ' 筆'));
+      assert(searchSummary.includes('排除 ' + building.sc.excluded.toLocaleString('en-US') + ' 筆'));
       await result.click();
       await page.locator('#rcmpthis').waitFor();
       assert(await page.locator('.chart-data table').count());
@@ -410,10 +416,63 @@ async function run() {
       assert.deepEqual(restoreErrors, []);
       await restoreContext.close();
       console.log('PASS browser ' + width + 'px: favorites, backup, import merge, invalid file and filter restore');
+
+      // Selecting a county first limits downloads; an in-flight request is shared across query changes.
+      const searchContext = await browser.newContext({ viewport: { width, height: 850 } });
+      const sp = await searchContext.newPage(), searchErrors = [], requested = [];
+      sp.on('pageerror', error => searchErrors.push(error.message));
+      await searchContext.route('https://**', route => route.abort());
+      let releaseSearch; const searchGate = new Promise(resolve => { releaseSearch = resolve; });
+      await searchContext.route('**/data/r/search-v2-*.json', async route => { requested.push(route.request().url()); await searchGate; await route.continue(); });
+      await sp.goto(base + '#r'); await sp.locator('#rglobalcounty').selectOption(resale.counties[0].c);
+      assert.equal(requested.length, 0);
+      await sp.locator('#rglobalq').fill('不存在的搜尋字串xyz');
+      await sp.waitForFunction(() => document.querySelector('#rsearchresults progress')?.getAttribute('max') === '1');
+      assert((await sp.locator('#rsearchresults').innerText()).includes('0／1'));
+      await sp.locator('#rglobalq').fill(building.a);
+      await sp.waitForTimeout(300); releaseSearch();
+      await sp.locator('#rsearchresults a[href="#r-' + district.f + '-' + building.id + '"]').waitFor({ timeout:30000 });
+      assert.equal(requested.length, 1); assert(requested[0].endsWith('search-v2-' + resale.counties[0].c + '.json'));
+      await sp.locator('#rglobalq').fill('不存在的搜尋字串xyz');
+      await sp.locator('#rsearchclear').waitFor();
+      assert((await sp.locator('#rsearchresults').innerText()).includes('放寬屋齡'));
+      await sp.locator('#rsearchclear').click();
+      assert.equal(await sp.locator('#rglobalq').inputValue(), ''); assert(await sp.locator('#rdistricts').isVisible());
+      assert.deepEqual(searchErrors, []); await searchContext.close();
+
+      // A failed index must not appear as an empty result; retry succeeds.
+      const retryContext = await browser.newContext({ viewport: { width, height: 850 } });
+      const retryPage = await retryContext.newPage(), retryErrors = []; let attempts = 0;
+      retryPage.on('pageerror', error => retryErrors.push(error.message));
+      await retryContext.route('https://**', route => route.abort());
+      await retryContext.route('**/data/r/search-v2-*.json', route => { attempts++; return attempts === 1 ? route.fulfill({status:503,body:'unavailable'}) : route.continue(); });
+      await retryPage.goto(base + '#r'); await retryPage.locator('#rglobalcounty').selectOption(resale.counties[0].c);
+      await retryPage.locator('#rglobalq').fill(building.a);
+      await retryPage.locator('#rsearchretry').waitFor();
+      assert((await retryPage.locator('#rsearchresults').innerText()).includes('尚未完成搜尋'));
+      await retryPage.locator('#rsearchretry').click();
+      await retryPage.locator('#rsearchresults a[href="#r-' + district.f + '-' + building.id + '"]').waitFor({ timeout:30000 });
+      assert.equal(attempts, 2); assert.deepEqual(retryErrors, []); await retryContext.close();
+      // Six-county progress advances as individual indexes finish.
+      const allContext = await browser.newContext({ viewport: { width, height: 850 } });
+      const allPage = await allContext.newPage(), allErrors = [], pending = [], allRequests = []; let allowAll = false, firstReady;
+      allPage.on('pageerror', error => allErrors.push(error.message));
+      await allContext.route('https://**', route => route.abort());
+      const firstRequest = new Promise(resolve => { firstReady = resolve; });
+      await allContext.route('**/data/r/search-v2-*.json', async route => { allRequests.push(route.request().url()); if (!allowAll) await new Promise(resolve => { pending.push(resolve); firstReady(); }); await route.continue(); });
+      await allPage.goto(base + '#r'); await allPage.locator('#rglobalq').fill('不存在的搜尋字串xyz');
+      await allPage.waitForFunction(() => document.querySelector('#rsearchresults progress')?.getAttribute('max') === '6');
+      assert((await allPage.locator('#rsearchresults').innerText()).includes('0／6'));
+      await firstRequest; pending[0]();
+      await allPage.waitForFunction(() => document.querySelector('#rsearchresults')?.textContent.includes('1／6'));
+      allowAll = true; pending.slice(1).forEach(resolve => resolve());
+      await allPage.locator('#rsearchclear').waitFor({timeout:30000});
+      assert.equal(allRequests.length, 6); assert.deepEqual(allErrors, []); await allContext.close();
+      console.log('PASS browser ' + width + 'px: scoped search, six-county progress, shared request, empty state and retry');
     }
   } finally {
     if (browser) await browser.close();
-    await new Promise(resolve => server.close(resolve));
+    await new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
   }
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });
