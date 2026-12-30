@@ -261,14 +261,14 @@
     });
   }
   function tList(el, b, rows, redraw) {
-    var p = P(), B = R.bt; if (B.filterId !== b.id) { B.filterId = b.id; B.filters = {}; }
+    var p = P(), B = R.bt; if (B.filterId !== b.id) { B.filterId = b.id; B.filters = {}; B.subject = null; }
     var tf = window.TransactionFilter, a = tf.filter(rows, 'resale', B.filters).slice().sort(function (x, y) { return y[0] - x[0]; });
     var h = '<div>' + a.slice(0, B.listN).map(function (r) {
       return '<div class="trow"><span class="a">' + p.ds(r[0]) + '</span><span>' + p.esc(r[10] || (r[1] ? r[1] + '樓' : '')) + ' · ' + p.n1(r[4]) + ' 坪 · ' + p.esc(r[5]) + '</span><span class="n">' + p.n0(r[2]) + ' 萬</span><span class="s">' + (r[3] != null ? p.n1(r[3]) + ' 萬/坪' : '單價缺漏') + (r[6] ? ' · 含車位 ' + p.n0(r[6]) + ' 萬' : '') + (r[7] ? ' · ' + (r[7] + 1911) + ' 年完工' : '') + ' ' + tags(r[8]) + (r[9] ? '<br>備註：' + p.esc(r[9]) : '') + '</span></div>';
     }).join('') + (a.length ? '' : '<p class="note">' + p.noMatches() + '</p>') + '</div>';
     var more = a.length > B.listN ? '<button class="more" id="lm">再顯示 60 筆（還有 ' + (a.length - B.listN) + ' 筆）</button>' : '';
     h += '<p class="note">單價＝（總價－車位價）÷（建物面積－車位面積），已換算為萬/坪。總價含車位。</p>';
-    el.innerHTML = tf.render(rows, 'resale', B.filters, b.r.length) + (a.length ? tf.table(a.slice(0, B.listN), 'resale', tags) + '<details><summary>原有成交明細</summary>' + h + '</details>' + more : h); tf.bind(el, B, function () { B.listN = 60; redraw(); }); var m = document.getElementById('lm'); if (m) m.onclick = function () { B.listN += 60; redraw(); };
+    el.innerHTML = tf.render(rows, 'resale', B.filters, b.r.length) + tf.subjectView(a, 'resale', B.subject, tags, B.subjectN) + (a.length ? tf.table(a.slice(0, B.listN), 'resale', tags) + '<details><summary>原有成交明細</summary>' + h + '</details>' + more : h); tf.bind(el, B, function () { B.listN = 60; redraw(); }); tf.bindSubject(el, B, redraw); var m = document.getElementById('lm'); if (m) m.onclick = function () { B.listN += 60; redraw(); };
   }
   function pairBlock(title, sub, list) {
     var p = P(); if (!list.length) return '';
