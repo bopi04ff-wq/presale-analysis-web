@@ -13,6 +13,7 @@ const project = pre.projects[0];
 const district = resale.counties.flatMap(c => c.d)[0];
 const buildings = read('r/' + district.f + '.json');
 const building = buildings[0];
+const formatDate = value => String(value).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8' };
 const server = http.createServer((req, res) => {
@@ -43,8 +44,11 @@ async function run() {
 
       await page.goto(base);
       await page.locator('#q').waitFor();
+      let times = await page.locator('#dataTimes').innerText();
+      assert(times.includes(pre.meta.built) && times.includes(formatDate(pre.meta.date_min)) && times.includes(formatDate(pre.meta.date_max)) && times.includes('可能尚未完整'));
       await page.goto(base + '#p-' + project.id);
       await page.locator('#cmpThis').waitFor();
+      assert((await page.locator('#dataTimes').innerText()).includes('本建案最近一筆成交日（含特殊交易，排除已標記解約）：' + (project.latest ? formatDate(project.latest) : '未提供')));
       for (const tab of ['trend', 'sales', 'list', 'about']) {
         await page.locator('[data-tab="' + tab + '"]').click();
         assert.equal(await page.locator('[data-tab="' + tab + '"]').getAttribute('aria-selected'), 'true');
@@ -54,6 +58,7 @@ async function run() {
       await page.locator('#go').click();
       await page.locator('.cmp-table').waitFor();
       assert((await page.locator('.cmp-table').innerText()).includes(project.n));
+      assert((await page.locator('#dataTimes').innerText()).includes('已選建案中最近一筆成交日'));
 
       // Three synthetic pairs exercise higher, lower and roughly equal prices.
       const sample = JSON.parse(JSON.stringify(buildings));
@@ -67,6 +72,7 @@ async function run() {
       await result.waitFor({ timeout: 30000 });
       await result.click();
       await page.locator('#rcmpthis').waitFor();
+      assert((await page.locator('#dataTimes').innerText()).includes('本門牌最近一筆成交日（含特殊交易，解約未辨識）：' + formatDate(Math.max(...building.r.map(row => row[0])))));
       const resaleVerdict = await page.locator('.verdict').innerText();
       assert(resaleVerdict.includes('固定排除特殊交易'));
       await page.locator('#bx').click();
@@ -86,8 +92,11 @@ async function run() {
       await page.locator('#rcompare').click();
       await page.locator('.cmp-table').waitFor();
       assert((await page.locator('.cmp-table').innerText()).includes(building.a));
+      assert((await page.locator('#dataTimes').innerText()).includes('已選門牌中最近一筆成交日'));
       await page.goto(base + '#r-' + district.f);
       await page.locator('#rage').waitFor();
+      const districtLatest = buildings.reduce((latest, item) => item.r.reduce((max, row) => Math.max(max, row[0]), latest), 0);
+      assert((await page.locator('#dataTimes').innerText()).includes('本行政區最近一筆成交日（含特殊交易，解約未辨識）：' + formatDate(districtLatest)));
       await page.locator('#rage').selectOption('unknown');
       assert((await page.locator('#rcnt').innerText()).includes('符合'));
       await page.goto(base + '#r-a_0-abcdef12');

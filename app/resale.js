@@ -20,6 +20,11 @@
     return null;
   }
   function err(e) { P().$app.innerHTML = '<p>資料載入失敗：' + P().esc(e.message) + '。請重新整理。</p>'; }
+  function latestDate(buildings) {
+    var latest = 0;
+    buildings.forEach(function (b) { if (b) b.r.forEach(function (r) { if (r[0] > latest) latest = r[0]; }); });
+    return latest || null;
+  }
   function normalize(s) { return String(s || '').normalize('NFKC').replace(/台/g, '臺').replace(/\s+/g, '').toLowerCase(); }
   function ageOf(by) { var year = Number(by) + 1911, now = new Date().getFullYear(); return by && year >= 1800 && year <= now ? now - year : null; }
   function ageMatches(by, range) {
@@ -115,6 +120,7 @@
     Promise.all(chosen.map(function (x) { return sh(x.f); })).then(function (arrays) {
       if (location.hash !== '#r-compare') return;
       var data = chosen.map(function (x, i) { return { ref: x, dist: findDist(x.f), b: arrays[i].find(function (b) { return b.id === x.id; }) }; });
+      p.showDataTimes(R.idx.meta, latestDate(data.map(function (x) { return x.b; })), '已選門牌中', false);
       function row(label, value) { return '<tr><td>' + label + '</td>' + data.map(function (x) { return '<td>' + (x.b ? value(x) : '資料已更新，找不到此門牌') + '</td>'; }).join('') + '</tr>'; }
       function valid(x) { return x.b.r.filter(function (r) { return !(r[8] & R.idx.meta.excl); }); }
       function med(x, i) { return p.median(valid(x).map(function (r) { return r[i]; }).filter(function (v) { return typeof v === 'number' && isFinite(v) && v > 0; })); }
@@ -159,6 +165,7 @@
   }
   function drawDistrict(fid, f, arr) {
     var p = P(), d = f.d, ms = R.idx.meta.months, pts = [], counts = [];
+    p.showDataTimes(R.idx.meta, latestDate(arr), '本行政區', false);
     d.s.forEach(function (v, i) { counts.push(d.c[i]); if (d.c[i] > 0 && v != null) pts.push({ i: i, med: v, n: d.c[i], q1: v, q3: v }); });
     var h = '<a class="back" href="#r">← 回行政區列表</a><h1>' + p.esc(f.c.n + d.n) + ' 中古屋</h1><div class="muted small">每月單價為已排除特殊交易的中位數；每月不到 5 筆的月份不畫</div>';
     h += '<div class="tiles"><div class="tile"><div class="k">單價中位數</div><div class="v">' + p.n1(d.m) + ' <small>萬/坪</small></div></div><div class="tile"><div class="k">有效成交</div><div class="v">' + p.n0(d.k) + ' <small>／ ' + p.n0(d.t) + '</small></div></div></div>';
@@ -201,6 +208,7 @@
   }
   function drawBuilding(fid, f, b, arr) {
     var p = P(), B = R.bt, mask = R.idx.meta.excl;
+    p.showDataTimes(R.idx.meta, latestDate([b]), '本門牌', false);
     var rows = b.r.filter(function (r) { return !(B.excl && (r[8] & mask)); });
     var vals = rows.map(function (r) { return r[3]; }).filter(function (v) { return v != null; });
     var h = '<a class="back" href="#r-' + fid + '">← 回' + p.esc(f.d.n) + '</a><div class="phead"><h1>' + p.esc(b.a) + '</h1><div class="muted small">' + p.esc(f.c.n + f.d.n) + ' · ' + p.esc(b.ty) + (b.by ? ' · ' + (b.by + 1911) + ' 年完工（屋齡約 ' + (new Date().getFullYear() - 1911 - b.by) + ' 年）' : '') + '</div><button class="cmpbtn" id="rcmpthis" aria-pressed="' + selected(fid, b.id) + '">' + (selected(fid, b.id) ? '已加入比較' : '＋加入比較') + '</button></div>';
@@ -283,6 +291,7 @@
 
   function route(h) {
     var m;
+    P().showDataTimes(R.idx.meta, R.idx.meta.date_max, '中古屋資料', false);
     showLegacyNotice();
     compareTray();
     if (h === 'r') home();

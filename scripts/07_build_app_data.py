@@ -36,14 +36,15 @@ for (cc, cn, d, name), rs in P.items():
             if len(v) >= 3: series[mi[m]] = round(st.median(v), 1)
     addr = collections.Counter(r["土地位置建物門牌"] for r in rs).most_common(1)[0][0]
     ds = [x[0] for x in out_rows]
+    completed_dates = [x[0] for x in out_rows if not (x[10] & FLAG["解約"])]
     index.append({"id": pid, "c": cc, "cn": cn, "d": d, "n": name, "t": len(rs), "k": len(clean), "m": med, "s": series, "x": cancel,
-                  "lo": min(ds), "hi": max(ds), "mrt": 1 if (cn, d) in mrt_d else 0, "a": addr})
+                  "lo": min(ds), "hi": max(ds), "latest": max(completed_dates) if completed_dates else None, "mrt": 1 if (cn, d) in mrt_d else 0, "a": addr})
     shards[cc].append({"id": pid, "rows": out_rows})
 for cc, ps in shards.items():
     with open(os.path.join(OUT, "%s.json" % cc), "w", encoding="utf-8") as fh:
         fh.write("[\n" + ",\n".join(json.dumps(p, ensure_ascii=False, separators=(",", ":")) for p in ps) + "\n]\n")
 counties = collections.Counter((p["c"], p["cn"]) for p in index)
-meta = {"built": datetime.date.today().isoformat(), "months": months, "total": len(rows), "projects": len(index),
+meta = {"built": datetime.date.today().isoformat(), "months": months, "date_min": min(p["lo"] for p in index), "date_max": max(p["hi"] for p in index), "date_latest": max(p["latest"] for p in index if p["latest"] is not None), "total": len(rows), "projects": len(index),
         "counties": [{"c": c, "n": n, "k": k} for (c, n), k in sorted(counties.items(), key=lambda kv: -kv[1])],
         "flags": FLAG, "mask": EXCLUDE_MASK, "mrt_districts": len(mrt_d)}
 with open(os.path.join(OUT, "index.json"), "w", encoding="utf-8") as fh:

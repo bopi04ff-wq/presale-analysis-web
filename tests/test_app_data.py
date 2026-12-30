@@ -23,7 +23,11 @@ class AppDataTests(unittest.TestCase):
         projects = index["projects"]
         self.assertTrue(projects and index["meta"]["months"])
         self.assertEqual(index["meta"]["projects"], len(projects))
+        self.assertEqual(index["meta"]["date_min"], min(p["lo"] for p in projects))
+        self.assertEqual(index["meta"]["date_max"], max(p["hi"] for p in projects))
+        self.assertEqual(index["meta"]["date_latest"], max(p["latest"] for p in projects if p["latest"] is not None))
         expected = {(p["c"], p["id"]): p["t"] for p in projects}
+        latest = {(p["c"], p["id"]): p["latest"] for p in projects}
         self.assertEqual(len(expected), len(projects))
         found = {}
         for county in {p["c"] for p in projects}:
@@ -31,6 +35,8 @@ class AppDataTests(unittest.TestCase):
                 key = (county, project["id"])
                 self.assertNotIn(key, found)
                 self.assertTrue(all(isinstance(row, list) and len(row) >= 13 for row in project["rows"]))
+                completed = [row[0] for row in project["rows"] if not row[10] & 16]
+                self.assertEqual(latest[key], max(completed) if completed else None)
                 found[key] = len(project["rows"])
         self.assertEqual(found, expected)
 
@@ -38,6 +44,7 @@ class AppDataTests(unittest.TestCase):
         index = read(DATA / "r" / "index.json")
         self.assertTrue(index["counties"] and index["meta"]["months"])
         codes = set()
+        dates = []
         for county in index["counties"]:
             expected = {}
             for district in county["d"]:
@@ -51,11 +58,14 @@ class AppDataTests(unittest.TestCase):
                     key = (code, building["id"])
                     self.assertNotIn(key, expected)
                     self.assertTrue(all(isinstance(row, list) and len(row) >= 12 for row in building["r"]))
+                    dates.extend(row[0] for row in building["r"])
                     expected[key] = [code, building["id"], building["a"], building["ty"], building["by"], building["m"], building["k"]]
             search = read(DATA / "r" / ("search-" + county["c"] + ".json"))
             actual = {(row[0], row[1]): row for row in search}
             self.assertEqual(len(actual), len(search))
             self.assertEqual(actual, expected)
+        self.assertEqual(index["meta"]["date_min"], min(dates))
+        self.assertEqual(index["meta"]["date_max"], max(dates))
 
 
 if __name__ == "__main__":

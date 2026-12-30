@@ -33,7 +33,7 @@ B = collections.defaultdict(list)
 for r in rows: B[(r["county_code"], r["county"], r["鄉鎮市區"], r["_bkey"])].append(r)
 D = collections.defaultdict(list)                    # (cc, county, district) -> buildings
 for (cc, cn, d, bk), rs in B.items(): D[(cc, cn, d)].append((bk, rs))
-index = {"meta": {"built": datetime.date.today().isoformat(), "months": months, "excl": EXCL, "flags": FL}, "counties": []}
+index = {"meta": {"built": datetime.date.today().isoformat(), "months": months, "date_min": gd(min(r["_d"] for r in rows)), "date_max": gd(max(r["_d"] for r in rows)), "excl": EXCL, "flags": FL}, "counties": []}
 cmap = collections.OrderedDict()
 search = collections.defaultdict(list)
 tot_rows = 0

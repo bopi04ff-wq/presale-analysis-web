@@ -14,6 +14,12 @@
   function median(a) { if (!a.length) return null; var b = a.slice().sort(function (x, y) { return x - y; }), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; }
   function quant(a, p) { if (!a.length) return null; var b = a.slice().sort(function (x, y) { return x - y; }), i = (b.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return b[lo] + (b[hi] - b[lo]) * (i - lo); }
   function ds(d) { var s = String(d); return s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8); }
+  function showDataTimes(meta, latest, label, cancelTracked) {
+    var el = document.getElementById('dataTimes');
+    function date(value) { return /^\d{8}$/.test(String(value || '')) ? ds(value) : '未提供'; }
+    el.textContent = '資料產製日：' + (meta.built || '未提供') + '｜資料涵蓋交易期間（含特殊交易）：' + date(meta.date_min) + ' 至 ' + date(meta.date_max) + '｜' + label + '最近一筆成交日（含特殊交易，' + (cancelTracked === false ? '解約未辨識' : '排除已標記解約') + '）：' + date(latest) + '。最近月份的登錄可能尚未完整。';
+    el.hidden = false;
+  }
   function ml(m) { var s = String(m); return s.slice(0, 4) + '/' + s.slice(4, 6); }
   function flagTags(f) { var o = ''; Object.keys(FLAGNAME).forEach(function (k) { if (f & k) o += '<span class="tag' + (k < 512 && k != 4 ? ' flag' : '') + '">' + FLAGNAME[k] + '</span>'; }); return o; }
   function save() { try { localStorage.setItem('ps_cmp', JSON.stringify(S.cmp)); } catch (e) {} }
@@ -162,6 +168,7 @@
   /* ---------- 建案頁 ---------- */
   function renderProject(id) {
     var p = S.byId[id]; if (!p) { $app.innerHTML = '<p>找不到這個建案。<a href="#">回首頁</a></p>'; return; }
+    showDataTimes(S.meta, p.latest, '本建案');
     $app.innerHTML = '<a class="back" href="#">← 回建案列表</a><p class="loading">載入 ' + esc(p.n) + ' 的成交資料…</p>';
     rowsOf(id).then(function (rows) { if (location.hash !== '#p-' + id) return; drawProject(p, rows); }).catch(function (e) { $app.innerHTML = '<p>資料載入失敗：' + esc(e.message) + '。請重新整理。</p>'; });
   }
@@ -271,6 +278,7 @@
   /* ---------- 比較頁 ---------- */
   function renderCompare() {
     var ids = S.cmp.filter(function (x) { return S.byId[x]; });
+    if (ids.length) showDataTimes(S.meta, Math.max.apply(null, ids.map(function (id) { return S.byId[id].latest || 0; })) || null, '已選建案中');
     if (!ids.length) { $app.innerHTML = '<a class="back" href="#">← 回建案列表</a><h1>建案比較</h1><p class="lede">還沒有選建案。回列表按「＋比較」，最多選 4 個。</p>'; return; }
     $app.innerHTML = '<a class="back" href="#">← 回建案列表</a><h1>建案比較</h1><p class="loading">載入資料中…</p>';
     Promise.all(ids.map(rowsOf)).then(function (all) { if (location.hash !== '#compare') return; drawCompare(ids, all); });
@@ -307,21 +315,22 @@
   function route() {
     var h = location.hash.replace(/^#/, ''); window.scrollTo(0, 0); closeSheet();
     if (!S.idx) return;
-    if (h === 'r' || h.indexOf('r-') === 0) { document.getElementById('tray').hidden = true; window.PSR.route(h); return; }
+    if (h === 'r' || h.indexOf('r-') === 0) { document.getElementById('tray').hidden = true; document.getElementById('dataTimes').hidden = true; window.PSR.route(h); return; }
     document.getElementById('resaleNotice').hidden = true;
+    showDataTimes(S.meta, S.meta.date_latest, '預售屋資料');
     if (h.indexOf('p-') === 0) renderProject(h.slice(2));
     else if (h === 'compare') renderCompare();
     else renderHome();
     drawTray();
   }
-  window.PS = { $app: $app, esc: esc, n0: n0, n1: n1, median: median, quant: quant, ds: ds, ml: ml, chartHTML: chartHTML, bindPick: bindPick, spark: spark, fetchJSON: fetchJSON, closeSheet: closeSheet, debounce: debounce };
+  window.PS = { $app: $app, esc: esc, n0: n0, n1: n1, median: median, quant: quant, ds: ds, ml: ml, showDataTimes: showDataTimes, chartHTML: chartHTML, bindPick: bindPick, spark: spark, fetchJSON: fetchJSON, closeSheet: closeSheet, debounce: debounce };
   window.addEventListener('hashchange', route);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
   fetchJSON('data/index.json').then(function (d) {
     S.meta = d.meta; S.idx = d.projects; d.projects.forEach(function (p) { S.byId[p.id] = p; });
     load();
     document.getElementById('topNote').textContent = '資料更新 ' + d.meta.built;
-    document.getElementById('footBuilt').textContent = '本站資料產製日：' + d.meta.built + '；共 ' + n0(d.meta.total) + ' 筆、' + n0(d.meta.projects) + ' 個建案。';
+    document.getElementById('footBuilt').textContent = '預售屋資料產製日：' + d.meta.built + '；共 ' + n0(d.meta.total) + ' 筆、' + n0(d.meta.projects) + ' 個建案。';
     route();
   }).catch(function (e) { $app.innerHTML = '<p>資料載入失敗：' + esc(e.message) + '。請重新整理頁面。</p>'; });
 })();

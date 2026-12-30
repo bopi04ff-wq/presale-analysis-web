@@ -128,6 +128,8 @@ table.mx{border-collapse:separate;border-spacing:0;font-family:var(--mono);font-
 .resale-notice{max-width:608px;margin:16px auto 0;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--accent);background:var(--card);font-size:14px}
 .resale-notice[hidden]{display:none}
 .resale-notice button{margin-left:8px}
+.data-times{max-width:608px;margin:12px auto 0;padding:8px 12px;border:1px solid var(--line);border-radius:6px;color:var(--muted);font-size:12.5px}
+.data-times[hidden]{display:none}
 .seg a{flex:1;text-align:center;padding:9px 6px;text-decoration:none;color:var(--muted);font-weight:500;background:transparent}
 .seg a[aria-current="page"]{background:var(--accent);color:var(--accent-ink)}
 .dcard{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 2px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
