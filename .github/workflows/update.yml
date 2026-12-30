@@ -4,6 +4,7 @@ on:
     - cron: '17 19 2,12,22 * *'   # 台灣時間每月 3、13、23 日 03:17
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'out/**', '.gitignore']
   workflow_dispatch:
 permissions:
   contents: write

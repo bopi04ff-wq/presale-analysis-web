@@ -1,24 +1,12 @@
-# 公開 repo：預設全部不收，只收下面列出的檔案
-*
-!.gitignore
-!.github/
-!.github/README.md
-!.github/workflows/
-!.github/workflows/update.yml
-!app/
-!app/index.html
-!app/style.css
-!app/app.js
-!app/resale.js
-!scripts/
-!scripts/01_download.py
-!scripts/02_build_db.py
-!scripts/07_build_app_data.py
-!scripts/09_build_resale_app_data.py
-!scripts/10_check.py
-!scripts/common.py
-!scripts/resale_common.py
-!data/
-!data/mrt_stations.json
-!status/
-!status/last_update.txt
+# repo 是公開的。可重建的大檔與任何機密不提交。
+raw/
+raw_extracted/
+data/*.db
+data/*.db.new
+app/data/
+__pycache__/
+*.log
+.env*
+*.key
+*.pem
+scratch/
