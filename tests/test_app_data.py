@@ -47,7 +47,7 @@ class AppDataTests(unittest.TestCase):
             for project in read(DATA / (county + ".json")):
                 key = (county, project["id"])
                 self.assertNotIn(key, found)
-                self.assertTrue(all(isinstance(row, list) and len(row) >= 13 for row in project["rows"]))
+                self.assertTrue(all(isinstance(row, list) and len(row) >= 16 and isinstance(row[13], str) and (row[14] is None or isinstance(row[14], int)) and isinstance(row[15], str) for row in project["rows"]))
                 completed = [row[0] for row in project["rows"] if not row[10] & 16]
                 self.assertEqual(latest[key], max(completed) if completed else None)
                 self.assert_summary(summaries[key], project["rows"], 5, 10, index["meta"]["mask"])
@@ -72,7 +72,7 @@ class AppDataTests(unittest.TestCase):
                 for building in buildings:
                     key = (code, building["id"])
                     self.assertNotIn(key, expected)
-                    self.assertTrue(all(isinstance(row, list) and len(row) >= 12 for row in building["r"]))
+                    self.assertTrue(all(isinstance(row, list) and len(row) >= 13 and isinstance(row[12], str) for row in building["r"]))
                     dates.extend(row[0] for row in building["r"])
                     self.assert_summary(building["sc"], building["r"], 3, 8, index["meta"]["excl"], True)
                     district_rows.extend(row for row in building["r"] if row[0] // 100 in index["meta"]["months"])

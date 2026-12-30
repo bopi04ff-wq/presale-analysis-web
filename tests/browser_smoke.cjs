@@ -68,7 +68,7 @@ async function run() {
       sample[0].p = [[20250101,100,20260101,110,1,2,'2樓',30,'3/2/2'], [20250101,100,20260101,90,1,2,'2樓',30,'3/2/2'], [20250101,100,20260101,100.5,1,2,'2樓',30,'3/2/2']];
       sample[0].q = [];
       const last = Math.max(...building.r.map(row => row[0]));
-      sample[0].r = [[last,2,1200,40,30,'3/2/2',0,90,0,'','2樓','大樓'], [last,2,1000,60,30,'3/2/2',0,90,1,'','2樓','大樓'], [last,2,1000,null,30,'3/2/2',0,90,32769,'','2樓','大樓']];
+      sample[0].r = [[last,2,1200,40,30,'3/2/2',0,90,0,'','2樓','大樓','房地(土地+建物)+車位'], [last,2,1000,60,30,'3/2/2',0,90,1,'','2樓','大樓','房地(土地+建物)'], [last,2,1000,null,30,'3/2/2',0,90,32769,'','2樓','大樓','房地(土地+建物)']];
       await context.route('**/data/r/' + district.f + '.json', route => route.fulfill({ json: sample }));
       await page.goto(base + '#r');
       await page.locator('#rglobalq').waitFor();
@@ -100,6 +100,14 @@ async function run() {
         await page.locator('[data-t="' + tab + '"]').click();
         assert.equal(await page.locator('[data-t="' + tab + '"]').getAttribute('aria-selected'), 'true');
         assert.notEqual((await page.locator('#bp').innerText()).trim(), '');
+        if (tab === 'list') {
+          assert((await page.locator('.filter-count').innerText()).includes('原始 3 筆'));
+          await page.locator('.transaction-filters summary').click();
+          await page.locator('[name=parking]').selectOption('no');
+          await page.locator('.transaction-filters button[type=submit]').click();
+          assert((await page.locator('.filter-count').innerText()).includes('逐筆篩選後 0 筆'));
+          await page.locator('[data-reset-filters]').click();
+        }
         if (tab === 'pair') {
           const text = await page.locator('#bp').innerText();
           assert(text.includes('後次成交價較高 1 組、較低 1 組、持平 1 組'));
@@ -131,7 +139,7 @@ async function run() {
       checkPage.on('pageerror', error => checkErrors.push(error.message));
       const date = pre.meta.months[0] * 100 + 1;
       const syntheticProjects = Array.from({ length: 4 }, (_, i) => ({ ...project, id: String(i + 1).padStart(8, '0'), c: 'z', cn: '測試市', d: '測試區', n: '合成建案' + i, t: 10, lo: date, hi: date }));
-      const row = (room, price, flag) => [date, 2, 'A', '1', 1000, price, 30, room + '/2/1', 0, '', flag, '', 'A棟1號'];
+      const row = (room, price, flag) => [date, 2, 'A', '1', 1000, price, 30, room + '/2/1', 0, '', flag, '', 'A棟1號', '住宅大樓', null, '房地(土地+建物)+車位'];
       const syntheticRows = [row(2, 10, 0), row(2, 30, 1), row(2, null, 257), ...Array.from({ length: 7 }, (_, i) => i ? row(3, 20, 0) : [date, 3, 'A', '2', 1000, 20, 30, '3/2/1', 0, '', 0, '', 'A棟2號'])];
       await checkContext.route('https://**', route => route.abort());
       await checkContext.route('**/data/index.json', route => route.fulfill({ json: { ...pre, projects: syntheticProjects } }));
@@ -155,10 +163,26 @@ async function run() {
       assert((await checkPage.locator('td.e').count()) > 0);
       assert((await checkPage.locator('td.e').first().getAttribute('title')).includes('資料期間內沒有成交'));
       assert((await checkPage.locator('#panel').innerText()).includes('不代表未售出、沒有價值'));
+      await checkPage.locator('[data-tab="list"]').click();
+      await checkPage.locator('.transaction-filters summary').click();
+      await checkPage.locator('[name=areaMin]').fill('29');
+      await checkPage.locator('[name=areaMax]').fill('31');
+      await checkPage.locator('[name=parking]').selectOption('yes');
+      await checkPage.locator('.transaction-filters button[type=submit]').click();
+      assert((await checkPage.locator('.filter-count').innerText()).includes('逐筆篩選後 9 筆'));
+      await checkPage.locator('[data-reset-filters]').click();
       await checkPage.locator('[data-room="4"]').click();
       assert((await checkPage.locator('#panel').innerText()).includes('資料期間內沒有成交'));
       await checkPage.locator('[data-tab="list"]').click();
       assert((await checkPage.locator('#panel').innerText()).includes('資料期間內沒有成交'));
+      const filterResults = await checkPage.evaluate(() => {
+        const f = window.TransactionFilter.filter;
+        const a = [20260101,2,1200,40,30,'3/2/2',0,100,0,'','2樓','大樓','房地(土地+建物)+車位'];
+        const b = [20240101,5,1200,40,40,'2/1/1',0,80,0,'','5樓','公寓','房地(土地+建物)'];
+        const c = [20250101,null,1200,40,0,'',0,null,0,'','','',''];
+        return [{from:'2025-01-01'}, {to:'2025-01-01'}, {areaMin:'35'}, {areaMax:'35'}, {floorMin:'4'}, {floorMax:'3'}, {ageMin:'30'}, {ageMax:'20'}, {type:'大樓'}, {layout:'3/2/2'}, {parking:'yes'}, {parking:'no'}, {parking:'unknown'}].map(v => f([a,b,c],'resale',v).length);
+      });
+      assert.deepEqual(filterResults, [2,2,1,1,1,1,1,1,1,1,1,1,1]);
       assert.deepEqual(checkErrors, []);
       await checkContext.close();
       console.log('PASS browser ' + width + 'px: matching room and special-transaction filters on both sides');

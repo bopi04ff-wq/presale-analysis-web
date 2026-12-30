@@ -10,6 +10,8 @@ rows = [dict(r) for r in con.execute("select * from presale")]
 stations = json.load(open(os.path.join(ROOT, "data", "mrt_stations.json"), encoding="utf-8"))
 mrt_d = {(r["縣市"], r["區"]) for r in stations if r.get("區")}
 def greg(d): return (int(d[:3]) + 1911) * 10000 + int(d[3:5]) * 100 + int(d[5:7])
+def completion_year(value):
+    return int(value[:3]) if len(value) >= 6 and value[:3].isdigit() else (int(value[:2]) if len(value) == 5 and value[:2].isdigit() else None)
 P = collections.defaultdict(list)
 for r in rows: P[(r["county_code"], r["county"], r["鄉鎮市區"], r["建案名稱"])].append(r)
 months = sorted({greg(r["交易年月日"]) // 100 for r in rows}); mi = {m: i for i, m in enumerate(months)}
@@ -24,7 +26,7 @@ for (cc, cn, d, name), rs in P.items():
         fv = floor_of(r["移轉層次"]); dong, hu = split_unit(r["棟及號"], fv)
         out_rows.append([greg(r["交易年月日"]), fv, dong, hu, round(tp / 1e4, 1), up, net,
                          "%s/%s/%s" % (r["建物現況格局-房"], r["建物現況格局-廳"], r["建物現況格局-衛"]), round(pp / 1e4), r["車位類別"], fl,
-                         r["備註"][:50], r["棟及號"]])
+                         r["備註"][:50], r["棟及號"], r["建物型態"], completion_year(r["建築完成年月"]), r["交易標的"]])
         if fl & 16: cancel += 1
         if not (fl & EXCLUDE_MASK): clean.append((greg(r["交易年月日"]) // 100, up))
     med = round(st.median(u for _, u in clean), 1) if clean else None
