@@ -26,7 +26,7 @@ for (cc, cn, d, name), rs in P.items():
         fv = floor_of(r["移轉層次"]); dong, hu = split_unit(r["棟及號"], fv)
         out_rows.append([greg(r["交易年月日"]), fv, dong, hu, round(tp / 1e4, 1), up, net,
                          "%s/%s/%s" % (r["建物現況格局-房"], r["建物現況格局-廳"], r["建物現況格局-衛"]), round(pp / 1e4), r["車位類別"], fl,
-                         r["備註"][:50], r["棟及號"], r["建物型態"], completion_year(r["建築完成年月"]), r["交易標的"]])
+                         r["備註"][:50], r["棟及號"], r["建物型態"], completion_year(r["建築完成年月"]), r["交易標的"], [r["season"], r["county_code"], r["編號"]]])
         if fl & 16: cancel += 1
         if not (fl & EXCLUDE_MASK): clean.append((greg(r["交易年月日"]) // 100, up))
     med = round(st.median(u for _, u in clean), 1) if clean else None

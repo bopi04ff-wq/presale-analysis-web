@@ -52,7 +52,7 @@ for (cc, cn, d), blds in sorted(D.items(), key=lambda kv: (kv[0][0], -sum(len(b[
         for r in rs:
             u = f(r["單價元平方公尺"]); up = round(u * PING / 1e4, 1) if u and u > 0 else None
             fl = r["_fl"]; fv = floor_of(r["移轉層次"]); fv = 0 if r["移轉層次"] in ("全", "全部") else fv
-            out_rows.append([gd(r["_d"]), fv, round((f(r["總價元"]) or 0) / 1e4), up, r["_net"], r["_lay"], round((f(r["車位總價元"]) or 0) / 1e4), by(r), fl, r["備註"][:40], r["_rest"][:14], TYPE.get(r["建物型態"], ""), r["交易標的"]])
+            out_rows.append([gd(r["_d"]), fv, round((f(r["總價元"]) or 0) / 1e4), up, r["_net"], r["_lay"], round((f(r["車位總價元"]) or 0) / 1e4), by(r), fl, r["備註"][:40], r["_rest"][:14], TYPE.get(r["建物型態"], ""), r["交易標的"], [r["season"], r["county_code"], r["編號"]]])
             if not (fl & EXCL):
                 cl.append(up); n_clean += 1
                 mm = r["_d"].year * 100 + r["_d"].month

@@ -268,7 +268,7 @@
     }).join('') + (a.length ? '' : '<p class="note">' + p.noMatches() + '</p>') + '</div>';
     var more = a.length > B.listN ? '<button class="more" id="lm">再顯示 60 筆（還有 ' + (a.length - B.listN) + ' 筆）</button>' : '';
     h += '<p class="note">單價＝（總價－車位價）÷（建物面積－車位面積），已換算為萬/坪。總價含車位。</p>';
-    el.innerHTML = tf.render(rows, 'resale', B.filters, b.r.length) + tf.subjectView(a, 'resale', B.subject, tags, B.subjectN) + (a.length ? tf.table(a.slice(0, B.listN), 'resale', tags) + '<details><summary>原有成交明細</summary>' + h + '</details>' + more : h); tf.bind(el, B, function () { B.listN = 60; redraw(); }); tf.bindSubject(el, B, redraw); var m = document.getElementById('lm'); if (m) m.onclick = function () { B.listN += 60; redraw(); };
+    el.innerHTML = tf.render(rows, 'resale', B.filters, b.r.length) + tf.subjectView(a, 'resale', B.subject, tags, B.subjectN) + (a.length ? tf.table(a.slice(0, B.listN), 'resale', tags) + '<details><summary>原有成交明細</summary>' + h + '</details>' + more : h); tf.bind(el, B, function () { B.listN = 60; redraw(); }); tf.bindSubject(el, B, redraw); tf.bindCases(el); var m = document.getElementById('lm'); if (m) m.onclick = function () { B.listN += 60; redraw(); };
   }
   function pairBlock(title, sub, list) {
     var p = P(); if (!list.length) return '';

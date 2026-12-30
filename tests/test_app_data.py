@@ -43,11 +43,16 @@ class AppDataTests(unittest.TestCase):
         summaries = {(p["c"], p["id"]): p["sc"] for p in projects}
         self.assertEqual(len(expected), len(projects))
         found = {}
+        transaction_ids = set()
         for county in {p["c"] for p in projects}:
             for project in read(DATA / (county + ".json")):
                 key = (county, project["id"])
                 self.assertNotIn(key, found)
-                self.assertTrue(all(isinstance(row, list) and len(row) >= 16 and isinstance(row[13], str) and (row[14] is None or isinstance(row[14], int)) and isinstance(row[15], str) for row in project["rows"]))
+                self.assertTrue(all(isinstance(row, list) and len(row) >= 17 and len(row[16]) == 3 and all(row[16]) and isinstance(row[13], str) and (row[14] is None or isinstance(row[14], int)) and isinstance(row[15], str) for row in project["rows"]))
+                for row in project["rows"]:
+                    identity = tuple(row[16])
+                    self.assertNotIn(identity, transaction_ids)
+                    transaction_ids.add(identity)
                 completed = [row[0] for row in project["rows"] if not row[10] & 16]
                 self.assertEqual(latest[key], max(completed) if completed else None)
                 self.assert_summary(summaries[key], project["rows"], 5, 10, index["meta"]["mask"])
@@ -58,6 +63,7 @@ class AppDataTests(unittest.TestCase):
         index = read(DATA / "r" / "index.json")
         self.assertTrue(index["counties"] and index["meta"]["months"])
         codes = set()
+        transaction_ids = set()
         dates = []
         for county in index["counties"]:
             expected = {}
@@ -72,7 +78,11 @@ class AppDataTests(unittest.TestCase):
                 for building in buildings:
                     key = (code, building["id"])
                     self.assertNotIn(key, expected)
-                    self.assertTrue(all(isinstance(row, list) and len(row) >= 13 and isinstance(row[12], str) for row in building["r"]))
+                    self.assertTrue(all(isinstance(row, list) and len(row) >= 14 and len(row[13]) == 3 and all(row[13]) and isinstance(row[12], str) for row in building["r"]))
+                    for row in building["r"]:
+                        identity = tuple(row[13])
+                        self.assertNotIn(identity, transaction_ids)
+                        transaction_ids.add(identity)
                     dates.extend(row[0] for row in building["r"])
                     self.assert_summary(building["sc"], building["r"], 3, 8, index["meta"]["excl"], True)
                     district_rows.extend(row for row in building["r"] if row[0] // 100 in index["meta"]["months"])

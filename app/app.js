@@ -289,6 +289,7 @@
     el.innerHTML = tf.render(f, 'pre', P.filters, rows.length) + tf.subjectView(a, 'pre', P.subject, flagTags, P.subjectN) + '<p class="note">依成交日新到舊排列，共 ' + n0(a.length) + ' 筆。</p>' + (a.length ? tf.table(a.slice(0, P.listN), 'pre', flagTags) + '<details><summary>原有成交明細</summary>' + h + '</details>' + more : h);
     tf.bind(el, P, function () { P.listN = 50; drawProject(p, rows); });
     tf.bindSubject(el, P, function () { drawProject(p, rows); });
+    tf.bindCases(el);
     var similar = tf.similar(a, 'pre', P.subject);
     el.querySelectorAll('[data-similar-row]').forEach(function (button) { button.onclick = function () { openSheet(similar[+button.getAttribute('data-similar-row')], 1); }; });
     el.querySelectorAll('[data-table-row]').forEach(function (button) { button.onclick = function () { openSheet(a[+button.getAttribute('data-table-row')], 1); }; });
