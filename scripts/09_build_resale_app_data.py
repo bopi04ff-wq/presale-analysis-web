@@ -3,6 +3,7 @@ import sqlite3, json, os, sys, shutil, collections, hashlib, statistics as st, d
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from resale_common import *
 from common import floor_of
+from district_codes import district_code
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "app", "data", "r"); shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
 con = sqlite3.connect(os.path.join(ROOT, "data", "presale.db")); con.row_factory = sqlite3.Row
@@ -36,9 +37,13 @@ index = {"meta": {"built": datetime.date.today().isoformat(), "months": months, 
 cmap = collections.OrderedDict()
 search = collections.defaultdict(list)
 tot_rows = 0
+used_district_codes = set()
 for (cc, cn, d), blds in sorted(D.items(), key=lambda kv: (kv[0][0], -sum(len(b[1]) for b in kv[1]))):
     ci = cmap.setdefault(cc, {"c": cc, "n": cn, "d": []})
-    fid = "%s_%d" % (cc, len(ci["d"]))
+    fid = district_code(cn, d)
+    if fid in used_district_codes:
+        raise ValueError("DUPLICATE_DISTRICT_CODE: " + fid)
+    used_district_codes.add(fid)
     lines = []; allclean = collections.defaultdict(list); n_all = 0; n_clean = 0; pairs_n = 0
     for bk, rs in sorted(blds, key=lambda b: -len(b[1])):
         rs.sort(key=lambda r: (r["_ord"], r["rid"]))

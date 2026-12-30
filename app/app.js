@@ -301,6 +301,7 @@
     var h = location.hash.replace(/^#/, ''); window.scrollTo(0, 0); closeSheet();
     if (!S.idx) return;
     if (h === 'r' || h.indexOf('r-') === 0) { document.getElementById('tray').hidden = true; window.PSR.route(h); return; }
+    document.getElementById('resaleNotice').hidden = true;
     if (h.indexOf('p-') === 0) renderProject(h.slice(2));
     else if (h === 'compare') renderCompare();
     else renderHome();

@@ -1,5 +1,6 @@
 # 部署前檢查：資料筆數明顯異常就讓工作流程失敗，網站保留上一次的版本
 import json, os, sys, datetime
+from district_codes import district_code
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, "app", "data")
 pre = json.load(open(os.path.join(APP, "index.json"), encoding="utf-8"))["meta"]
@@ -8,6 +9,11 @@ dists = sum(len(c["d"]) for c in res["counties"])
 checks = [("預售屋筆數", pre["total"], 60000), ("預售屋建案數", pre["projects"], 3000),
           ("中古屋筆數", res["meta"]["rows"], 140000), ("中古屋行政區數", dists, 140)]
 bad = False
+codes = [d["f"] for c in res["counties"] for d in c["d"]]
+stable_codes = all(d["f"] == district_code(c["n"], d["n"]) for c in res["counties"] for d in c["d"])
+stable_codes = stable_codes and len(codes) == len(set(codes))
+print("行政區固定代碼", "OK" if stable_codes else "異常")
+bad |= not stable_codes
 for county in res["counties"]:
     filename = os.path.join(APP, "r", "search-" + county["c"] + ".json")
     try:

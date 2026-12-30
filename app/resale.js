@@ -1,7 +1,7 @@
 // 中古屋（六都）：資料來自 data/r/index.json 與 data/r/<縣市代碼>_<區序>.json
 (function () {
   'use strict';
-  var R = { idx: null, shards: {}, searchShards: {}, searchQ: '', searchCounty: '', searchAge: 'all', searchShown: 40, searchVersion: 0, q: '', age: 'all', ty: '全部', sort: 'cnt', shown: 40, cmp: [], bt: { tab: 'trend', excl: true, listN: 60 } };
+  var R = { idx: null, shards: {}, searchShards: {}, searchQ: '', searchCounty: '', searchAge: 'all', searchShown: 40, searchVersion: 0, q: '', age: 'all', ty: '全部', sort: 'cnt', shown: 40, cmp: [], legacyNotice: false, bt: { tab: 'trend', excl: true, listN: 60 } };
   var FN = { 1: '親友/配偶等', 2: '預售屋分件', 4: '協議價購', 8: '政府標售', 16: '地清/繼承標售', 32: '僅車位', 64: '含公設保留地', 128: '畸零地/都更', 256: '農舍/農作物', 512: '含租約', 1024: '地上權', 2048: '債權債務', 4096: '增建/未登記', 8192: '含裝潢家具', 16384: '毛胚', 32768: '單價缺漏' };
   var INFO = 4096 | 8192 | 16384;   // 只提醒、不排除
   function P() { return window.PS; }
@@ -71,10 +71,26 @@
   function loadCompare() {
     try {
       var items = JSON.parse(localStorage.getItem('resale_cmp') || '[]');
+      R.legacyNotice = localStorage.getItem('resale_cmp_legacy_notice') === '1';
+      if (Array.isArray(items) && items.some(function (x) { return x && typeof x.f === 'string' && /^[a-z]_\d+$/.test(x.f) && !/^d_[0-9a-f]{16}$/.test(x.f); })) {
+        R.legacyNotice = true;
+        try { localStorage.setItem('resale_cmp_legacy_notice', '1'); } catch (e) {}
+      }
       if (Array.isArray(items)) R.cmp = items.filter(function (x, i) {
-        return x && typeof x.f === 'string' && typeof x.id === 'string' && /^[a-z]_\d+$/.test(x.f) && /^[0-9a-f]{8}$/.test(x.id) && findDist(x.f) && items.findIndex(function (y) { return y && y.f === x.f && y.id === x.id; }) === i;
+        return x && typeof x.f === 'string' && typeof x.id === 'string' && /^d_[0-9a-f]{16}$/.test(x.f) && /^[0-9a-f]{8}$/.test(x.id) && findDist(x.f) && items.findIndex(function (y) { return y && y.f === x.f && y.id === x.id; }) === i;
       }).slice(0, 4);
     } catch (e) { R.cmp = []; }
+  }
+  function showLegacyNotice() {
+    var el = document.getElementById('resaleNotice');
+    el.hidden = !R.legacyNotice;
+    if (!R.legacyNotice) return;
+    el.innerHTML = '先前儲存的中古屋比較使用舊版行政區代碼，無法安全確認原門牌，請重新搜尋並加入比較。<button class="cmpbtn" id="rlegacyok">知道了</button>';
+    document.getElementById('rlegacyok').onclick = function () {
+      R.legacyNotice = false; saveCompare();
+      try { localStorage.removeItem('resale_cmp_legacy_notice'); } catch (e) {}
+      el.hidden = true;
+    };
   }
   function selected(fid, id) { return R.cmp.some(function (x) { return x.f === fid && x.id === id; }); }
   function compareTray() {
@@ -266,11 +282,13 @@
 
   function route(h) {
     var m;
+    showLegacyNotice();
     compareTray();
     if (h === 'r') home();
     else if (h === 'r-compare') compare();
-    else if ((m = /^r-([a-z]_\d+)-([0-9a-f]{8})/.exec(h))) building(m[1], m[2]);
-    else if ((m = /^r-([a-z]_\d+)$/.exec(h))) district(m[1]);
+    else if ((m = /^r-(d_[0-9a-f]{16})-([0-9a-f]{8})$/.exec(h))) building(m[1], m[2]);
+    else if ((m = /^r-(d_[0-9a-f]{16})$/.exec(h))) district(m[1]);
+    else if (/^r-[a-z]_\d+(?:-[0-9a-f]{8})?$/.test(h)) P().$app.innerHTML = '<a class="back" href="#r">← 回中古屋列表</a><h1>這是舊版門牌連結</h1><p class="lede">行政區代碼已更新，舊連結無法安全確認原來的區域。請重新搜尋門牌或選擇行政區。</p>';
     else home();
   }
   function ensure(h) {
