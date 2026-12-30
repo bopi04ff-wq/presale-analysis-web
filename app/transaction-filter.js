@@ -2,19 +2,88 @@
 (function () {
   'use strict';
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>\"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-  var caseStore = Object.create(null), storageOK = true;
+  var caseStore = Object.create(null), storageOK = true, currentContext = null, viewSnapshots = Object.create(null);
   try {
     var saved = JSON.parse(localStorage.getItem('ps_case_notes_v1') || '{}');
-    if (saved && typeof saved === 'object' && !Array.isArray(saved)) Object.keys(saved).forEach(function (key) { var item = saved[key]; if (item && typeof item === 'object') caseStore[key] = { status: item.status === 'included' || item.status === 'excluded' ? item.status : '', reason: typeof item.reason === 'string' ? item.reason.slice(0, 300) : '' }; });
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) Object.keys(saved).forEach(function (key) { var item = saved[key]; if (item && typeof item === 'object') caseStore[key] = { status: item.status === 'included' || item.status === 'excluded' ? item.status : '', reason: typeof item.reason === 'string' ? item.reason.slice(0, 300) : '', snapshot: item.snapshot && item.snapshot.identity && item.snapshot.transaction && item.snapshot.source && item.snapshot.query ? item.snapshot : null }; });
   } catch (e) { storageOK = false; }
   function caseKey(r, kind) {
     var id = kind === 'pre' ? r[16] : r[13];
     return Array.isArray(id) && id.length === 3 && id.every(function (x) { return typeof x === 'string' && x.length; }) ? JSON.stringify([kind].concat(id)) : null;
   }
+  function setContext(context) { currentContext = JSON.parse(JSON.stringify(context)); viewSnapshots = Object.create(null); }
+  function snapshot(r, kind, prefix, context) {
+    var ctx = context || currentContext;
+    var id = kind === 'pre' ? r[16] : r[13], raw = kind === 'pre' ? r[17] : r[14];
+    if (!ctx || ctx.kind !== kind || !Array.isArray(raw) || raw.length !== 12 || !Array.isArray(id) || id.length !== 3) return null;
+    function value(v) { return v === '' || v == null ? null : String(v); }
+    var date = String(r[0]), query = JSON.parse(JSON.stringify(ctx.query));
+    if (prefix === 'similar' && ctx.similarity) query.similarity = ctx.similarity;
+    return { capturedAt:new Date().toISOString(), identity:{kind:kind, season:id[0], countyCode:id[1], transactionId:id[2]}, source:ctx.source, query:query,
+      transaction:{date:date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8), address:value(raw[0]), totalPriceNtd:value(raw[1]), officialUnitPriceNtdPerSqm:value(raw[2]), buildingAreaSqm:value(raw[3]), parkingAreaSqm:value(raw[4]), parkingPriceNtd:value(raw[5]), parkingType:value(raw[6]), remarks:value(raw[7]), buildingType:value(raw[8]), floor:value(raw[9]), completionDate:value(raw[10]), transactionTarget:value(raw[11]), unit:kind === 'pre' ? (r[12] || null) : (r[10] || null), layout:kind === 'pre' ? r[7] : r[5], unitPriceManPerPing:kind === 'pre' ? r[5] : r[3], netAreaPing:kind === 'pre' ? r[6] : r[4], specialFlags:kind === 'pre' ? r[10] : r[8]} };
+  }
+  function persistCases() { try { localStorage.setItem('ps_case_notes_v1', JSON.stringify(caseStore)); storageOK = true; } catch (e) { storageOK = false; } }
+  function legacySource(kind, meta) {
+    var names = {}; Object.keys(meta.flags || {}).forEach(function (name) { names[meta.flags[name]] = name; });
+    function date(n) { var s = String(n); return s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8); }
+    return {kind:kind, built:meta.built, period:{from:date(meta.date_min), to:date(meta.date_max)}, exclusionRuleVersion:(kind === 'pre' ? 'presale' : 'resale')+'-2026-12-30-v1', exclusionMask:kind === 'pre' ? meta.mask : meta.excl, flagNames:names, unitPriceFormula:'政府單價元/平方公尺 × 3.305785 ÷ 10000 = 萬/坪，四捨五入至一位', netAreaFormula:'(建物移轉總面積平方公尺 − 車位移轉總面積平方公尺) ÷ 3.305785，四捨五入至一位'};
+  }
+  async function recoverLegacy(status) {
+    var pending = Object.keys(caseStore).filter(function (key) { return !caseStore[key].snapshot; }), groups = Object.create(null);
+    pending.forEach(function (key) { try { var id = JSON.parse(key); if (Array.isArray(id) && id.length === 4 && (id[0] === 'pre' || id[0] === 'resale') && /^[a-z]$/.test(id[2])) (groups[id[0] + '|' + id[2]] = groups[id[0] + '|' + id[2]] || []).push(key); } catch (e) {} });
+    async function get(path) { var response = await fetch(path); if (!response.ok) throw new Error('資料載入失敗'); return response.json(); }
+    var indexes = {};
+    for (var group of Object.keys(groups)) {
+      var parts = group.split('|'), kind = parts[0], county = parts[1], wanted = groups[group];
+      status.textContent = '正在補齊舊版案例快照：' + kind + ' / ' + county + '，請稍候。';
+      if (!indexes[kind]) indexes[kind] = await get(kind === 'pre' ? 'data/index.json' : 'data/r/index.json');
+      var index = indexes[kind], source = legacySource(kind, index.meta);
+      function capture(r, query) {
+        var key = caseKey(r, kind); if (wanted.indexOf(key) < 0) return;
+        var recovered = snapshot(r, kind, 'main', {kind:kind,source:source,query:query}); if (!recovered) return;
+        recovered.query = {kind:kind,originalSelectionContextAvailable:false,recoveredFrom:query}; caseStore[key].snapshot = recovered;
+        wanted.splice(wanted.indexOf(key), 1);
+      }
+      if (kind === 'pre') {
+        var projects = await get('data/' + county + '.json'), byId = {};
+        index.projects.forEach(function (p) { if (p.c === county) byId[p.id] = p; });
+        projects.forEach(function (group) { var p = byId[group.id]; if (!p) return; group.rows.forEach(function (r) { capture(r,{kind:'pre',projectId:p.id,county:p.cn,district:p.d,project:p.n,filters:null}); }); });
+      } else {
+        var countyData = index.counties.find(function (c) { return c.c === county; });
+        if (countyData) for (var district of countyData.d) {
+          if (!wanted.length) break;
+          var buildings = await get('data/r/' + district.f + '.json');
+          buildings.forEach(function (b) { b.r.forEach(function (r) { capture(r,{kind:'resale',districtCode:district.f,buildingId:b.id,county:countyData.n,district:district.n,building:b.a,filters:null}); }); });
+        }
+      }
+      persistCases();
+    }
+    return Object.keys(caseStore).filter(function (key) { return !caseStore[key].snapshot; });
+  }
+  function exportView() { return '<div class="case-export"><button type="button" data-export-json>下載案例 JSON</button><p class="note" data-export-status aria-live="polite"></p></div>'; }
+  function bindExport(el) {
+    var button = el.querySelector('[data-export-json]'), status = el.querySelector('[data-export-status]');
+    function refresh() { var keys = Object.keys(caseStore), missing = keys.filter(function (k) { return !caseStore[k].snapshot; }).length; status.textContent = '目前 ' + keys.length + ' 筆註記。' + (missing ? '其中 ' + missing + ' 筆為舊版註記；下載時會嘗試從目前資料補齊快照。' : '下載包含所有已註記案例及原始資料快照。'); }
+    button.onclick = async function () {
+      var exportContext = currentContext, keys = Object.keys(caseStore); if (!keys.length) { status.textContent = '尚無註記案例，請先逐筆納入、排除或填寫原因。'; return; }
+      if (keys.some(function (k) { return !caseStore[k].snapshot; })) {
+        button.disabled = true; try { var missing = await recoverLegacy(status); if (missing.length) { status.textContent = '有 ' + missing.length + ' 筆舊版註記在目前資料中找不到，無法安全補齊；未下載。原資料可能已超出保留期間。'; return; } } catch (e) { status.textContent = '補齊舊版註記失敗，請檢查網路後重試；未下載。'; return; } finally { button.disabled = false; }
+      }
+      var cases = keys.map(function (key) { var item = caseStore[key]; return {status:item.status === 'included' ? 'confirmed' : item.status === 'excluded' ? 'excluded' : 'pending', reason:item.reason, snapshot:item.snapshot}; });
+      var sources = []; cases.forEach(function (item) { var json = JSON.stringify(item.snapshot.source); if (!sources.some(function (x) { return JSON.stringify(x) === json; })) sources.push(item.snapshot.source); });
+      var query = JSON.parse(JSON.stringify(exportContext.query)); if (exportContext.similarity) query.similarity = exportContext.similarity;
+      var result = { schemaVersion:'1.0.0', exportedAt:new Date().toISOString(), dataSources:sources, currentQuery:query, cases:cases };
+      var url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], {type:'application/json;charset=utf-8'})), a = document.createElement('a');
+      a.href = url; a.download = '實價行情簿-案例.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+      status.textContent = '已下載 ' + cases.length + ' 筆案例；檔案只產生在此瀏覽器，請自行保管。';
+    };
+    el.addEventListener('casechange', refresh); refresh();
+  }
   function caseControl(r, kind, prefix, i) {
     var key = caseKey(r, kind); if (!key) return '交易識別資料不足，無法安全註記';
-    var item = caseStore[key] || { status:'', reason:'' }, name = prefix + '-' + i;
-    return '<div class="case-control" data-case-key="' + esc(key) + '"><fieldset><legend class="sr-only">本筆納入或排除</legend><label><input type="radio" name="' + name + '" value="included" data-case-status' + (item.status === 'included' ? ' checked' : '') + '>納入</label><label><input type="radio" name="' + name + '" value="excluded" data-case-status' + (item.status === 'excluded' ? ' checked' : '') + '>排除</label></fieldset><label>原因<input type="text" maxlength="300" data-case-reason value="' + esc(item.reason) + '"></label><button type="button" data-case-clear>清除此筆</button></div>';
+    var item = caseStore[key] || { status:'', reason:'' }, name = prefix + '-' + i, candidate = snapshot(r, kind, prefix);
+    if (candidate) { viewSnapshots[key + '|' + prefix] = candidate; if (caseStore[key] && !item.snapshot) { candidate.query = {kind:kind, originalSelectionContextAvailable:false, recoveredFrom:currentContext.query}; item.snapshot = candidate; persistCases(); } }
+    return '<div class="case-control" data-case-key="' + esc(key) + '" data-case-origin="' + prefix + '"><fieldset><legend class="sr-only">本筆納入或排除</legend><label><input type="radio" name="' + name + '" value="included" data-case-status' + (item.status === 'included' ? ' checked' : '') + '>納入</label><label><input type="radio" name="' + name + '" value="excluded" data-case-status' + (item.status === 'excluded' ? ' checked' : '') + '>排除</label></fieldset><label>原因<input type="text" maxlength="300" data-case-reason value="' + esc(item.reason) + '"></label><button type="button" data-case-clear>清除此筆</button></div>';
   }
   function bindCases(el) {
     function sync(key) {
@@ -25,16 +94,16 @@
         var reason = box.querySelector('[data-case-reason]'); if (reason !== document.activeElement) reason.value = item.reason;
       });
     }
-    function save(key, patch) {
+    function save(key, patch, origin) {
       var item = caseStore[key] || { status:'', reason:'' }; Object.keys(patch).forEach(function (k) { item[k] = patch[k]; });
-      if (!item.status && !item.reason) delete caseStore[key]; else caseStore[key] = item;
-      try { localStorage.setItem('ps_case_notes_v1', JSON.stringify(caseStore)); storageOK = true; } catch (e) { storageOK = false; }
+      if (!item.status && !item.reason) delete caseStore[key]; else { if (!item.snapshot && viewSnapshots[key + '|' + origin]) item.snapshot = viewSnapshots[key + '|' + origin]; caseStore[key] = item; }
+      persistCases(); el.dispatchEvent(new Event('casechange'));
       el.querySelectorAll('.case-storage').forEach(function (notice) { notice.textContent = storageOK ? '納入／排除與原因只存此瀏覽器；清除瀏覽器資料可能遺失。' : '瀏覽器儲存不可用，註記僅保留在目前頁面，重新整理會遺失。'; });
       sync(key);
     }
-    el.addEventListener('change', function (event) { var target = event.target, box = target.closest('[data-case-key]'); if (box && target.hasAttribute('data-case-status')) save(box.getAttribute('data-case-key'), { status:target.value }); });
-    el.addEventListener('input', function (event) { var target = event.target, box = target.closest('[data-case-key]'); if (box && target.hasAttribute('data-case-reason')) save(box.getAttribute('data-case-key'), { reason:target.value }); });
-    el.addEventListener('click', function (event) { var target = event.target, box = target.closest('[data-case-key]'); if (box && target.hasAttribute('data-case-clear')) { event.preventDefault(); save(box.getAttribute('data-case-key'), { status:'', reason:'' }); } });
+    el.addEventListener('change', function (event) { var target = event.target, box = target.closest('[data-case-key]'); if (box && target.hasAttribute('data-case-status')) save(box.getAttribute('data-case-key'), { status:target.value }, box.getAttribute('data-case-origin')); });
+    el.addEventListener('input', function (event) { var target = event.target, box = target.closest('[data-case-key]'); if (box && target.hasAttribute('data-case-reason')) save(box.getAttribute('data-case-key'), { reason:target.value }, box.getAttribute('data-case-origin')); });
+    el.addEventListener('click', function (event) { var target = event.target, box = target.closest('[data-case-key]'); if (box && target.hasAttribute('data-case-clear')) { event.preventDefault(); save(box.getAttribute('data-case-key'), { status:'', reason:'' }, box.getAttribute('data-case-origin')); } });
   }
   function attributes(r, kind) {
     var pre = kind === 'pre', year = pre ? r[14] : r[7], transaction = pre ? r[15] : r[12];
@@ -99,5 +168,5 @@
     form.onsubmit = function (event) { event.preventDefault(); var next = {}; new FormData(form).forEach(function (value, key) { if (value !== '') next[key] = value; }); state.filters = next; redraw(); };
     form.querySelector('[data-reset-filters]').onclick = function () { state.filters = {}; redraw(); };
   }
-  window.TransactionFilter = { filter:filtered, render:render, bind:bind, table:table, similar:similar, subjectView:subjectView, bindSubject:bindSubject, bindCases:bindCases };
+  window.TransactionFilter = { filter:filtered, render:render, bind:bind, table:table, similar:similar, subjectView:subjectView, bindSubject:bindSubject, bindCases:bindCases, setContext:setContext, exportView:exportView, bindExport:bindExport };
 })();

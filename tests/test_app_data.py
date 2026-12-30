@@ -48,12 +48,12 @@ class AppDataTests(unittest.TestCase):
             for project in read(DATA / (county + ".json")):
                 key = (county, project["id"])
                 self.assertNotIn(key, found)
-                self.assertTrue(all(isinstance(row, list) and len(row) >= 17 and len(row[16]) == 3 and all(row[16]) and isinstance(row[13], str) and (row[14] is None or isinstance(row[14], int)) and isinstance(row[15], str) for row in project["rows"]))
+                self.assertTrue(all(isinstance(row, list) and len(row) >= 18 and len(row[17]) == 12 and all(isinstance(v, str) for v in row[17]) and len(row[16]) == 3 and all(row[16]) and isinstance(row[13], str) and (row[14] is None or isinstance(row[14], int)) and isinstance(row[15], str) for row in project["rows"]))
+                self.assertTrue(all(row[11] == "" and row[17][7] == "" for row in project["rows"]), "預售備註原文不得發布")
                 for row in project["rows"]:
                     identity = tuple(row[16])
                     self.assertNotIn(identity, transaction_ids)
                     transaction_ids.add(identity)
-                self.assertTrue(all(row[11] == "" for row in project["rows"]), "預售備註原文不得發布")
                 completed = [row[0] for row in project["rows"] if not row[10] & 16]
                 self.assertEqual(latest[key], max(completed) if completed else None)
                 self.assert_summary(summaries[key], project["rows"], 5, 10, index["meta"]["mask"])
@@ -79,12 +79,12 @@ class AppDataTests(unittest.TestCase):
                 for building in buildings:
                     key = (code, building["id"])
                     self.assertNotIn(key, expected)
-                    self.assertTrue(all(isinstance(row, list) and len(row) >= 14 and len(row[13]) == 3 and all(row[13]) and isinstance(row[12], str) for row in building["r"]))
+                    self.assertTrue(all(isinstance(row, list) and len(row) >= 15 and len(row[14]) == 12 and all(isinstance(v, str) for v in row[14]) and len(row[13]) == 3 and all(row[13]) and isinstance(row[12], str) for row in building["r"]))
+                    self.assertTrue(all(row[9] == "" and row[14][7] == "" for row in building["r"]), "中古備註原文不得發布")
                     for row in building["r"]:
                         identity = tuple(row[13])
                         self.assertNotIn(identity, transaction_ids)
                         transaction_ids.add(identity)
-                    self.assertTrue(all(row[9] == "" for row in building["r"]), "中古備註原文不得發布")
                     dates.extend(row[0] for row in building["r"])
                     self.assert_summary(building["sc"], building["r"], 3, 8, index["meta"]["excl"], True)
                     district_rows.extend(row for row in building["r"] if row[0] // 100 in index["meta"]["months"])

@@ -27,7 +27,7 @@ for (cc, cn, d, name), rs in P.items():
         # 備註可能含個人資料；保留由原文計算的旗標，不發布原文。
         out_rows.append([greg(r["交易年月日"]), fv, dong, hu, round(tp / 1e4, 1), up, net,
                          "%s/%s/%s" % (r["建物現況格局-房"], r["建物現況格局-廳"], r["建物現況格局-衛"]), round(pp / 1e4), r["車位類別"], fl,
-                         "", r["棟及號"], r["建物型態"], completion_year(r["建築完成年月"]), r["交易標的"], [r["season"], r["county_code"], r["編號"]]])
+                         "", r["棟及號"], r["建物型態"], completion_year(r["建築完成年月"]), r["交易標的"], [r["season"], r["county_code"], r["編號"]], [r["土地位置建物門牌"], r["總價元"], r["單價元平方公尺"], r["建物移轉總面積平方公尺"], r["車位移轉總面積平方公尺"], r["車位總價元"], r["車位類別"], "", r["建物型態"], r["移轉層次"], r["建築完成年月"], r["交易標的"]]])
         if fl & 16: cancel += 1
         if not (fl & EXCLUDE_MASK): clean.append((greg(r["交易年月日"]) // 100, up))
     med = round(st.median(u for _, u in clean), 1) if clean else None

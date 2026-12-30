@@ -158,3 +158,5 @@ table.mx{border-collapse:separate;border-spacing:0;font-family:var(--mono);font-
 .subject-compare{margin:12px 0;padding:10px;border:1px solid var(--line);border-radius:6px}.subject-compare summary{cursor:pointer;font-weight:700}.subject-summary{padding:10px;background:var(--card);border-left:4px solid var(--accent)}
 
 .case-control{min-width:185px}.case-control fieldset{display:flex;gap:8px;border:0;padding:0;margin:0}.case-control label{font-size:13px}.case-control>label{display:block;margin:4px 0}.case-control [data-case-reason]{width:100%;min-width:0;font:inherit}.case-control button{font:inherit}
+
+.case-export{margin:10px 0}.case-export button{font:inherit;padding:7px 12px}

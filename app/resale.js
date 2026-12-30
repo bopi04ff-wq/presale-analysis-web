@@ -226,7 +226,7 @@
     document.getElementById('bx').onchange = function (e) { B.excl = e.target.checked; drawBuilding(fid, f, b, arr); };
     p.$app.querySelectorAll('[data-t]').forEach(function (x) { x.onclick = function () { B.tab = x.getAttribute('data-t'); B.listN = 60; drawBuilding(fid, f, b, arr); }; });
     var el = document.getElementById('bp');
-    ({ trend: tTrend, list: tList, pair: tPair, about: tAbout })[B.tab](el, b, rows, function () { drawBuilding(fid, f, b, arr); });
+    ({ trend: tTrend, list: tList, pair: tPair, about: tAbout })[B.tab](el, b, rows, function () { drawBuilding(fid, f, b, arr); }, f);
   }
   var peerCache = {};
   function peerMed(fid, arr, ty) {
@@ -260,15 +260,16 @@
       document.getElementById('ro').innerHTML = '<b>' + p.ml(ms[i]) + '</b>　' + (x ? '中位 <b class="num">' + p.n1(x.med) + '</b> 萬/坪　<span class="num">' + x.n + '</span> 筆' + (x.n < 2 ? '（只有 1 筆）' : '') : '目前條件下，資料期間內這個月沒有可計入單價的成交；不代表未售出或沒有價值。') + '<br>單價：' + p.unitCountText(p.unitCounts(monthly, 3, 8, R.idx.meta.excl, R.bt.excl, true), FN);
     });
   }
-  function tList(el, b, rows, redraw) {
+  function tList(el, b, rows, redraw, place) {
     var p = P(), B = R.bt; if (B.filterId !== b.id) { B.filterId = b.id; B.filters = {}; B.subject = null; }
     var tf = window.TransactionFilter, a = tf.filter(rows, 'resale', B.filters).slice().sort(function (x, y) { return y[0] - x[0]; });
+    tf.setContext({kind:'resale', source:{kind:'resale', built:R.idx.meta.built, period:{from:p.ds(R.idx.meta.date_min), to:p.ds(R.idx.meta.date_max)}, exclusionRuleVersion:'resale-2026-12-30-v1', exclusionMask:R.idx.meta.excl, flagNames:FN, unitPriceFormula:'政府單價元/平方公尺 × 3.305785 ÷ 10000 = 萬/坪，四捨五入至一位', netAreaFormula:'(建物移轉總面積平方公尺 − 車位移轉總面積平方公尺) ÷ 3.305785，四捨五入至一位'}, query:{kind:'resale', districtCode:place.d.f, buildingId:b.id, county:place.c.n, district:place.d.n, building:b.a, excludeSpecial:B.excl, filters:B.filters}, similarity:B.subject ? {areaPing:B.subject.area, tolerancePercent:20, parking:B.subject.parking} : null});
     var h = '<div>' + a.slice(0, B.listN).map(function (r) {
       return '<div class="trow"><span class="a">' + p.ds(r[0]) + '</span><span>' + p.esc(r[10] || (r[1] ? r[1] + '樓' : '')) + ' · ' + p.n1(r[4]) + ' 坪 · ' + p.esc(r[5]) + '</span><span class="n">' + p.n0(r[2]) + ' 萬</span><span class="s">' + (r[3] != null ? p.n1(r[3]) + ' 萬/坪' : '單價缺漏') + (r[6] ? ' · 含車位 ' + p.n0(r[6]) + ' 萬' : '') + (r[7] ? ' · ' + (r[7] + 1911) + ' 年完工' : '') + ' ' + tags(r[8]) + (r[9] ? '<br>備註：' + p.esc(r[9]) : '') + '</span></div>';
     }).join('') + (a.length ? '' : '<p class="note">' + p.noMatches() + '</p>') + '</div>';
     var more = a.length > B.listN ? '<button class="more" id="lm">再顯示 60 筆（還有 ' + (a.length - B.listN) + ' 筆）</button>' : '';
     h += '<p class="note">單價＝（總價－車位價）÷（建物面積－車位面積），已換算為萬/坪。總價含車位。</p>';
-    el.innerHTML = tf.render(rows, 'resale', B.filters, b.r.length) + tf.subjectView(a, 'resale', B.subject, tags, B.subjectN) + (a.length ? tf.table(a.slice(0, B.listN), 'resale', tags) + '<details><summary>原有成交明細</summary>' + h + '</details>' + more : h); tf.bind(el, B, function () { B.listN = 60; redraw(); }); tf.bindSubject(el, B, redraw); tf.bindCases(el); var m = document.getElementById('lm'); if (m) m.onclick = function () { B.listN += 60; redraw(); };
+    el.innerHTML = tf.render(rows, 'resale', B.filters, b.r.length) + tf.exportView() + tf.subjectView(a, 'resale', B.subject, tags, B.subjectN) + (a.length ? tf.table(a.slice(0, B.listN), 'resale', tags) + '<details><summary>原有成交明細</summary>' + h + '</details>' + more : h); tf.bind(el, B, function () { B.listN = 60; redraw(); }); tf.bindSubject(el, B, redraw); tf.bindCases(el); tf.bindExport(el); var m = document.getElementById('lm'); if (m) m.onclick = function () { B.listN += 60; redraw(); };
   }
   function pairBlock(title, sub, list) {
     var p = P(); if (!list.length) return '';
