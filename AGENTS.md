@@ -3,7 +3,7 @@
 ## 接手與記錄（Codex、Claude 都一樣，必做）
 開工：
 1. `git pull --ff-only`
-2. 讀本檔、`STATUS.md`、`WORKLOG.md` 最上面幾筆。
+2. 讀本檔、`ROADMAP.md`、`STATUS.md`、`WORKLOG.md` 最上面幾筆。
 收工（每完成一件事就做，不要累積到最後）：
 1. `WORKLOG.md` 最上面加一筆：日期、誰做的、改了什麼與為什麼、怎麼驗證的、沒做完或踩到的坑。
 2. 覆寫 `STATUS.md`（40 行以內）：現在能用什麼、進行中、下一步、等擁有者決定的事。
