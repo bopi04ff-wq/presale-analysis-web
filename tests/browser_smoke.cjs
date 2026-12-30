@@ -44,6 +44,9 @@ async function run() {
 
       await page.goto(base);
       await page.locator('#q').waitFor();
+      await page.locator('#q').fill('不存在的合成搜尋字串xyz');
+      await page.locator('.list .note').waitFor();
+      assert((await page.locator('.list .note').innerText()).includes('資料期間內沒有成交'));
       let times = await page.locator('#dataTimes').innerText();
       assert(times.includes(pre.meta.built) && times.includes(formatDate(pre.meta.date_min)) && times.includes(formatDate(pre.meta.date_max)) && times.includes('可能尚未完整'));
       await page.goto(base + '#p-' + project.id);
@@ -69,6 +72,10 @@ async function run() {
       await context.route('**/data/r/' + district.f + '.json', route => route.fulfill({ json: sample }));
       await page.goto(base + '#r');
       await page.locator('#rglobalq').waitFor();
+      await page.locator('#rglobalq').fill('不存在的合成搜尋字串xyz');
+      await page.locator('#rsearchresults .note').waitFor({ timeout: 30000 });
+      await page.waitForFunction(() => document.querySelector('#rsearchresults .note').textContent.includes('資料期間內沒有成交'));
+      assert((await page.locator('#rsearchresults .note').innerText()).includes('不代表未售出或沒有價值'));
       await page.locator('#rglobalq').fill(building.a);
       const result = page.locator('#rsearchresults a[href="#r-' + district.f + '-' + building.id + '"]');
       await result.waitFor({ timeout: 30000 });
@@ -125,7 +132,7 @@ async function run() {
       const date = pre.meta.months[0] * 100 + 1;
       const syntheticProjects = Array.from({ length: 4 }, (_, i) => ({ ...project, id: String(i + 1).padStart(8, '0'), c: 'z', cn: '測試市', d: '測試區', n: '合成建案' + i, t: 10, lo: date, hi: date }));
       const row = (room, price, flag) => [date, 2, 'A', '1', 1000, price, 30, room + '/2/1', 0, '', flag, '', 'A棟1號'];
-      const syntheticRows = [row(2, 10, 0), row(2, 30, 1), row(2, null, 257), ...Array.from({ length: 7 }, () => row(3, 20, 0))];
+      const syntheticRows = [row(2, 10, 0), row(2, 30, 1), row(2, null, 257), ...Array.from({ length: 7 }, (_, i) => i ? row(3, 20, 0) : [date, 3, 'A', '2', 1000, 20, 30, '3/2/1', 0, '', 0, '', 'A棟2號'])];
       await checkContext.route('https://**', route => route.abort());
       await checkContext.route('**/data/index.json', route => route.fulfill({ json: { ...pre, projects: syntheticProjects } }));
       await checkContext.route('**/data/z.json', route => route.fulfill({ json: syntheticProjects.map(x => ({ id: x.id, rows: syntheticRows })) }));
@@ -143,6 +150,15 @@ async function run() {
       assert(verdict.includes('本案 2 筆') && verdict.includes('3 個建案共 6 筆') && verdict.includes('包含特殊交易'));
       counts = await checkPage.locator('p.sample-counts').innerText();
       assert(counts.includes('計入 2 筆、排除 0 筆、單價缺漏或不可用 1 筆'));
+      await checkPage.locator('[data-room="all"]').click();
+      await checkPage.locator('[data-tab="sales"]').click();
+      assert((await checkPage.locator('td.e').count()) > 0);
+      assert((await checkPage.locator('td.e').first().getAttribute('title')).includes('資料期間內沒有成交'));
+      assert((await checkPage.locator('#panel').innerText()).includes('不代表未售出、沒有價值'));
+      await checkPage.locator('[data-room="4"]').click();
+      assert((await checkPage.locator('#panel').innerText()).includes('資料期間內沒有成交'));
+      await checkPage.locator('[data-tab="list"]').click();
+      assert((await checkPage.locator('#panel').innerText()).includes('資料期間內沒有成交'));
       assert.deepEqual(checkErrors, []);
       await checkContext.close();
       console.log('PASS browser ' + width + 'px: matching room and special-transaction filters on both sides');
