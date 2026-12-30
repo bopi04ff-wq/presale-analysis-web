@@ -37,6 +37,17 @@ jobs:
         run: python -X utf8 scripts/09_build_resale_app_data.py
       - name: 檢查筆數
         run: python -X utf8 scripts/10_check.py
+      - name: 檢查資料結構及固定代碼
+        run: python -X utf8 -m unittest discover -s tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: 安裝瀏覽器測試工具
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: 檢查桌機與手機畫面
+        run: npm run test:browser
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app
