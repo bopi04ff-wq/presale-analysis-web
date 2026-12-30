@@ -171,7 +171,7 @@
     var h = '<a class="back" href="#r">← 回行政區列表</a><h1>' + p.esc(f.c.n + d.n) + ' 中古屋</h1><div class="muted small">每月單價為已排除特殊交易的中位數；每月不到 5 筆的月份不畫</div>';
     h += '<div class="tiles"><div class="tile"><div class="k">單價中位數</div><div class="v">' + p.n1(d.m) + ' <small>萬/坪</small></div></div><div class="tile"><div class="k">有效成交（全資料期間）</div><div class="v">' + p.n0(d.k) + ' <small>／ ' + p.n0(d.t) + '</small></div></div></div>';
     h += '<p class="note sample-counts">單價統計（圖表期間）：' + p.unitCountText(d.sc, FN) + '</p>';
-    h += '<div class="readout" id="ro">點圖上的月份看當月數字。</div><div class="chartbox" id="cb">' + p.chartHTML({ width: Math.max(300, p.$app.clientWidth || 340), labels: ms.map(p.ml), series: [{ color: 'var(--accent)', pts: pts }], bars: true, counts: counts, minN: 5, dots: true, partial: ms.length - 1, aria: f.d.n + ' 每月單價中位數' }) + '</div><p class="note">灰底為資料尚未完整的最新月份。下方灰柱＝當月有效成交筆數。</p>';
+    h += '<div class="readout" id="ro" role="status" aria-live="polite">點圖上的月份或用方向鍵選擇，看當月數字。</div><div class="chartbox" id="cb">' + p.chartHTML({ width: Math.max(300, p.$app.clientWidth || 340), labels: ms.map(p.ml), series: [{ name:f.d.n, color: 'var(--accent)', pts: pts }], bars: true, counts: counts, minN: 5, dots: true, partial: ms.length - 1, aria: f.d.n + ' 每月單價中位數' }) + '</div><p class="note">灰底為資料尚未完整的最新月份。下方灰柱＝當月有效成交筆數。</p>';
     h += '<div class="search"><input id="rq" type="search" placeholder="輸入路名或門牌，如「德惠街」" value="' + p.esc(R.q) + '" aria-label="搜尋門牌"></div>';
     var types = ['全部', '大樓', '華廈', '公寓', '透天', '套房'];
     h += '<div class="row"><div class="chips" role="group" aria-label="建物型態">' + types.map(function (t) { return '<button class="chip" data-ty="' + t + '" aria-pressed="' + (R.ty === t) + '">' + t + '</button>'; }).join('') + '</div>' +
@@ -183,7 +183,7 @@
       var x = byI[i], monthly = [];
       arr.forEach(function (b) { b.r.forEach(function (r) { if (Math.floor(r[0] / 100) === ms[i]) monthly.push(r); }); });
       document.getElementById('ro').innerHTML = '<b>' + p.ml(ms[i]) + '</b>　' + (x ? '中位 <b class="num">' + p.n1(x.med) + '</b> 萬/坪　<span class="num">' + x.n + '</span> 筆' : (d.c[i] ? '當月只有 ' + d.c[i] + ' 筆，太少不計算。' : '目前條件下，資料期間內這個月沒有可計入單價的成交資料；不代表未售出或沒有價值。')) + '<br>單價：' + p.unitCountText(p.unitCounts(monthly, 3, 8, R.idx.meta.excl, true, true), FN);
-    });
+    }, ms.map(p.ml));
     document.getElementById('rq').addEventListener('input', p.debounce(function (e) { R.q = e.target.value; R.shown = 40; drawBList(fid, arr); }, 160));
     document.getElementById('rsort').addEventListener('change', function (e) { R.sort = e.target.value; R.shown = 40; drawBList(fid, arr); });
     document.getElementById('rage').addEventListener('change', function (e) { R.age = e.target.value; R.shown = 40; drawBList(fid, arr); });
@@ -251,15 +251,14 @@
     rows.forEach(function (r) { if (r[3] == null || r[3] <= 0) return; var m = Math.floor(r[0] / 100), i = ms.indexOf(m); if (i < 0) return; (g[i] = g[i] || []).push(r[3]); });
     Object.keys(g).forEach(function (k) { var a = g[k]; counts[k] = a.length; pts.push({ i: +k, med: p.median(a), n: a.length, q1: p.quant(a, .25), q3: p.quant(a, .75) }); });
     pts.sort(function (x, y) { return x.i - y.i; });
-    if (!pts.length) { el.innerHTML = '<p class="note">目前條件下，資料期間內沒有可畫趨勢的成交資料；筆數不足或資料缺漏也可能造成此情況，不代表未售出或沒有價值。</p>'; return; }
-    var h = '<div class="readout" id="ro">點圖上的月份看當月數字。</div><div class="chartbox" id="cb">' + p.chartHTML({ width: Math.max(300, p.$app.clientWidth || 340), labels: ms.map(p.ml), series: [{ color: 'var(--accent)', pts: pts }], bars: true, counts: counts, minN: 2, dots: true, partial: ms.length - 1, aria: '每月單價' }) + '</div>';
+    var h = '<div class="readout" id="ro" role="status" aria-live="polite">點圖上的月份或用方向鍵選擇，看當月數字。</div><div class="chartbox" id="cb">' + p.chartHTML({ width: Math.max(300, p.$app.clientWidth || 340), labels: ms.map(p.ml), series: [{ name:b.a, color: 'var(--accent)', pts: pts }], bars: true, counts: counts, minN: 2, dots: true, partial: ms.length - 1, aria: '每月單價' }) + '</div>';
     h += '<p class="note">一棟建築每月通常只有 0～2 筆成交，所以圖上多是零星的點，不連續。單價受樓層、坪數、屋況影響，請看「成交明細」逐筆比較，不要只看單點高低。</p>';
     el.innerHTML = h;
     var byI = {}; pts.forEach(function (x) { byI[x.i] = x; });
     p.bindPick(document.getElementById('cb'), ms.length, 40, 10, Math.max(300, p.$app.clientWidth || 340), function (i) {
       var x = byI[i], monthly = b.r.filter(function (r) { return Math.floor(r[0] / 100) === ms[i]; });
       document.getElementById('ro').innerHTML = '<b>' + p.ml(ms[i]) + '</b>　' + (x ? '中位 <b class="num">' + p.n1(x.med) + '</b> 萬/坪　<span class="num">' + x.n + '</span> 筆' + (x.n < 2 ? '（只有 1 筆）' : '') : '目前條件下，資料期間內這個月沒有可計入單價的成交；不代表未售出或沒有價值。') + '<br>單價：' + p.unitCountText(p.unitCounts(monthly, 3, 8, R.idx.meta.excl, R.bt.excl, true), FN);
-    });
+    }, ms.map(p.ml));
   }
   function tList(el, b, rows, redraw, place) {
     var p = P(), B = R.bt; if (B.filterId !== b.id) { B.filterId = b.id; B.filters = {}; B.subject = null; }

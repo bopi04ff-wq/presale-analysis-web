@@ -58,6 +58,30 @@ async function run() {
       await page.goto(base + '#p-' + project.id);
       await page.locator('#cmpThis').waitFor();
       assert((await page.locator('#dataTimes').innerText()).includes('本建案最近一筆成交日（含特殊交易，排除已標記解約）：' + (project.latest ? formatDate(project.latest) : '未提供')));
+      const chart = page.locator('#cb svg[role=slider]');
+      await chart.focus(); await page.keyboard.press('Home');
+      assert.equal(await chart.getAttribute('aria-valuenow'), '1');
+      const firstMonth = await chart.getAttribute('aria-valuetext');
+      assert((await page.locator('#ro').innerText()).includes(firstMonth));
+      await page.keyboard.press('ArrowRight');
+      if (Number(await chart.getAttribute('aria-valuemax')) > 1) assert.equal(await chart.getAttribute('aria-valuenow'), '2');
+      await page.keyboard.press('End');
+      assert.equal(await chart.getAttribute('aria-valuenow'), await chart.getAttribute('aria-valuemax'));
+      await page.locator('.chart-data summary').click();
+      assert(await page.locator('.chart-data table caption').isVisible());
+      const projectRows = read(project.c + '.json').find(x => x.id === project.id).rows;
+      const firstMonthNumber = Math.floor(project.lo / 100);
+      const expectedCount = projectRows.filter(r => Math.floor(r[0]/100) === firstMonthNumber && !(r[10] & pre.meta.mask) && r[5] != null).length;
+      assert.equal(Number(await page.locator('.chart-data tbody tr').first().locator('td').nth(2).innerText()), expectedCount);
+      const segments = await page.evaluate(() => {
+        const root = document.createElement('div');
+        root.innerHTML = window.PS.chartHTML({labels:['1','2','3','4','5'],band:true,series:[{name:'合成',color:'red',pts:[{i:0,med:10,q1:9,q3:11,n:3},{i:1,med:11,q1:10,q3:12,n:3},{i:2,med:12,q1:11,q3:13,n:1},{i:3,med:13,q1:12,q3:14,n:3},{i:4,med:14,q1:13,q3:15,n:3}]}]});
+        return {lines:[...root.querySelectorAll('[data-chart-line]')].map(x => x.getAttribute('d')),bands:root.querySelectorAll('[data-chart-band]').length,table:root.querySelector('.chart-data').textContent};
+      });
+      assert.equal(segments.lines.length, 2); assert.equal(segments.bands, 2);
+      assert(segments.lines.every(line => (line.match(/L/g) || []).length === 1));
+      assert(segments.table.includes('筆數少，不連線'));
+
       for (const tab of ['trend', 'sales', 'list', 'about']) {
         await page.locator('[data-tab="' + tab + '"]').click();
         assert.equal(await page.locator('[data-tab="' + tab + '"]').getAttribute('aria-selected'), 'true');
@@ -67,6 +91,8 @@ async function run() {
       await page.locator('#cmpThis').click();
       await page.locator('#go').click();
       await page.locator('.cmp-table').waitFor();
+      assert(await page.locator('.chart-data table').count());
+      assert((await page.locator('.chart-data table').textContent()).includes(project.n));
       assert((await page.locator('.cmp-table').innerText()).includes(project.n));
       assert((await page.locator('#dataTimes').innerText()).includes('已選建案中最近一筆成交日'));
 
@@ -88,6 +114,8 @@ async function run() {
       await result.waitFor({ timeout: 30000 });
       await result.click();
       await page.locator('#rcmpthis').waitFor();
+      assert(await page.locator('.chart-data table').count());
+      assert.equal(await page.locator('#cb [data-chart-line]').count(), 0);
       assert((await page.locator('#dataTimes').innerText()).includes('本門牌最近一筆成交日（含特殊交易，解約未辨識）：' + formatDate(Math.max(...building.r.map(row => row[0])))));
       let resaleCounts = await page.locator('p.sample-counts').innerText();
       assert(resaleCounts.includes('計入 1 筆、排除 2 筆、單價缺漏或不可用 1 筆'));
@@ -192,6 +220,7 @@ async function run() {
       assert((await page.locator('#dataTimes').innerText()).includes('已選門牌中最近一筆成交日'));
       await page.goto(base + '#r-' + district.f);
       await page.locator('#rage').waitFor();
+      assert(await page.locator('.chart-data table').count());
       const districtLatest = buildings.reduce((latest, item) => item.r.reduce((max, row) => Math.max(max, row[0]), latest), 0);
       assert((await page.locator('#dataTimes').innerText()).includes('本行政區最近一筆成交日（含特殊交易，解約未辨識）：' + formatDate(districtLatest)));
       await page.locator('#rage').selectOption('unknown');

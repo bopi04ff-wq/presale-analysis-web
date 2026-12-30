@@ -78,13 +78,24 @@
     }
     return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"><path d="' + d + '" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linejoin="round"/><circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="2.6" fill="var(--accent)"/></svg>';
   }
+  function chartTable(opt) {
+    var valueLabel = opt.valueLabel || '單價（萬/坪）';
+    var h = '<details class="chart-data"><summary>查看圖表數字表</summary><div class="chart-table-wrap" role="region" aria-label="圖表數字表，可左右捲動" tabindex="0"><table><caption>' + esc(opt.aria || '圖表') + '：月份、數值與筆數</caption><thead><tr><th scope="col">月份</th><th scope="col">資料</th><th scope="col">' + esc(valueLabel) + '</th><th scope="col">筆數</th><th scope="col">說明</th></tr></thead><tbody>';
+    opt.labels.forEach(function (label, i) { opt.series.forEach(function (series, si) {
+      var point = series.pts.find(function (p) { return p.i === i; }), count = point ? point.n : (opt.series.length === 1 && opt.counts ? opt.counts[i] || 0 : 0);
+      var value = point && point.med != null ? n1(point.med) : (count ? '資料不足，未計算' : '資料期間內無可計算成交');
+      var note = (count && count < (opt.minN || 3) ? '筆數少，不連線。' : '') + (opt.partial === i ? '最近月份可能未完整。' : '');
+      h += '<tr><th scope="row">' + esc(label) + '</th><td>' + esc(series.name || ('資料 ' + (si + 1))) + '</td><td>' + value + '</td><td>' + n0(count) + '</td><td>' + (note || '無其他說明') + '</td></tr>';
+    }); });
+    return h + '</tbody></table></div></details>';
+  }
   // series: [{color,pts:[{i,med,q1,q3,n}]}]; xs: 月份索引 0..N-1 對應 labels
   function chartHTML(opt) {
     var W = opt.width || 340, H = opt.height || 220, L = 40, R = 10, T = 8, B = 26, barH = opt.bars ? 30 : 0;
     var pw = W - L - R, ph = H - T - B - barH - (barH ? 6 : 0), N = opt.labels.length;
     var vals = [];
-    opt.series.forEach(function (s) { s.pts.forEach(function (p) { vals.push(p.med); if (opt.band) { if (p.q1 != null) vals.push(p.q1); if (p.q3 != null) vals.push(p.q3); } }); });
-    if (!vals.length) return '<p class="note">目前條件下，資料期間內沒有可計算單價的成交；不代表未售出或沒有價值。</p>';
+    opt.series.forEach(function (s) { s.pts.forEach(function (p) { if (p.med == null) return; vals.push(p.med); if (opt.band) { if (p.q1 != null) vals.push(p.q1); if (p.q3 != null) vals.push(p.q3); } }); });
+    if (!vals.length) return '<p class="note">目前條件下，資料期間內沒有可畫出的單價資料；可能筆數不足或資料缺漏，不代表未售出或沒有價值。</p>' + chartTable(opt);
     var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), pad = (hi - lo) * .12 || (hi * .05) || 1; lo -= pad; hi += pad;
     var step = niceStep((hi - lo) / 4); var t0 = Math.ceil(lo / step) * step, ticks = []; for (var t = t0; t <= hi; t += step) ticks.push(t);
     function X(i) { return L + (N <= 1 ? pw / 2 : (i / (N - 1)) * pw); }
@@ -93,13 +104,18 @@
     ticks.forEach(function (v) { o += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/><text class="ax" x="' + (L - 5) + '" y="' + (Y(v) + 3.5).toFixed(1) + '" text-anchor="end">' + (step < 1 ? v.toFixed(1) : Math.round(v)) + '</text>'; });
     if (opt.partial != null) { var px = X(opt.partial) - (pw / Math.max(N - 1, 1)) / 2; o += '<rect x="' + Math.max(px, L).toFixed(1) + '" y="' + T + '" width="' + (W - R - Math.max(px, L)).toFixed(1) + '" height="' + ph + '" fill="var(--line)" opacity=".35"/>'; }
     opt.series.forEach(function (s) {
-      var pts = s.pts.filter(function (p) { return p.n >= (opt.minN || 3); });
-      if (opt.band && pts.length > 1) {
-        var up = pts.map(function (p) { return X(p.i).toFixed(1) + ' ' + Y(p.q3).toFixed(1); }), dn = pts.slice().reverse().map(function (p) { return X(p.i).toFixed(1) + ' ' + Y(p.q1).toFixed(1); });
-        o += '<path d="M' + up.join('L') + 'L' + dn.join('L') + 'Z" fill="' + s.color + '" opacity=".16"/>';
-      }
-      if (pts.length) o += '<path d="M' + pts.map(function (p) { return X(p.i).toFixed(1) + ' ' + Y(p.med).toFixed(1); }).join('L') + '" fill="none" stroke="' + s.color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+      var pts = s.pts.filter(function (p) { return p.med != null && p.n >= (opt.minN || 3); }).slice().sort(function (a, b) { return a.i - b.i; }), groups = [];
+      pts.forEach(function (point) { var last = groups[groups.length - 1]; if (!last || point.i !== last[last.length - 1].i + 1) groups.push([point]); else last.push(point); });
+      groups.forEach(function (group) {
+        if (group.length < 2) return;
+        if (opt.band && group.every(function (p) { return p.q1 != null && p.q3 != null; })) {
+          var up = group.map(function (p) { return X(p.i).toFixed(1) + ' ' + Y(p.q3).toFixed(1); }), dn = group.slice().reverse().map(function (p) { return X(p.i).toFixed(1) + ' ' + Y(p.q1).toFixed(1); });
+          o += '<path data-chart-band d="M' + up.join('L') + 'L' + dn.join('L') + 'Z" fill="' + s.color + '" opacity=".16"/>';
+        }
+        o += '<path data-chart-line d="M' + group.map(function (p) { return X(p.i).toFixed(1) + ' ' + Y(p.med).toFixed(1); }).join('L') + '" fill="none" stroke="' + s.color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+      });
       s.pts.forEach(function (p) {
+        if (p.med == null) return;
         var thin = p.n < (opt.minN || 3);
         o += '<circle cx="' + X(p.i).toFixed(1) + '" cy="' + Y(p.med).toFixed(1) + '" r="' + (thin ? 2.6 : (opt.dots ? 3 : 2)) + '" fill="' + (thin ? 'var(--paper)' : s.color) + '" stroke="' + s.color + '" stroke-width="1.3"/>';
       });
@@ -112,18 +128,25 @@
     opt.labels.forEach(function (lb, i) { if (i % every === 0 || i === N - 1) { if (i === N - 1 || N - 1 - i >= every * .6) o += '<text class="ax" x="' + X(i).toFixed(1) + '" y="' + yb + '" text-anchor="middle">' + lb + '</text>'; } });
     o += '<line id="cross" x1="0" x2="0" y1="' + T + '" y2="' + (T + ph + (barH ? barH + 6 : 0)) + '" stroke="var(--ink)" stroke-width="1" opacity="0"/>';
     o += '</svg>';
-    return o;
+    return o + chartTable(opt);
   }
   function niceStep(r) { var p = Math.pow(10, Math.floor(Math.log10(r))), f = r / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; }
-  // 綁定：觸控/滑鼠移動 → 找最近月份
-  function bindPick(box, N, L, R, W, cb) {
-    var svg = box.querySelector('svg'); if (!svg) return;
-    function pick(ev) {
-      var r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * W, pw = W - L - R;
-      var i = Math.round(((x - L) / pw) * (N - 1)); i = Math.max(0, Math.min(N - 1, i));
-      var cx = L + (N <= 1 ? pw / 2 : (i / (N - 1)) * pw), c = svg.querySelector('#cross'); c.setAttribute('x1', cx); c.setAttribute('x2', cx); c.setAttribute('opacity', '.5'); cb(i);
+  // 觸控、滑鼠與鍵盤都可選擇月份；數字表可獨立閱讀。
+  function bindPick(box, N, L, R, W, cb, labels) {
+    var svg = box.querySelector('svg'); if (!svg || !N) return;
+    var selected = 0;
+    svg.setAttribute('role', 'slider'); svg.setAttribute('tabindex', '0'); svg.setAttribute('aria-orientation', 'horizontal');
+    svg.setAttribute('aria-valuemin', '1'); svg.setAttribute('aria-valuemax', String(N)); svg.setAttribute('aria-valuenow', '1');
+    svg.setAttribute('aria-valuetext', (labels && labels[0] ? labels[0] : '第 1 個月份') + '；使用左右方向鍵選擇月份');
+    function apply(i) {
+      selected = Math.max(0, Math.min(N - 1, i));
+      var pw = W - L - R, cx = L + (N <= 1 ? pw / 2 : (selected / (N - 1)) * pw), c = svg.querySelector('#cross');
+      c.setAttribute('x1', cx); c.setAttribute('x2', cx); c.setAttribute('opacity', '.5');
+      svg.setAttribute('aria-valuenow', String(selected + 1)); svg.setAttribute('aria-valuetext', labels && labels[selected] ? labels[selected] : '第 ' + (selected + 1) + ' 個月份'); cb(selected);
     }
+    function pick(ev) { var r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * W, pw = W - L - R; apply(Math.round(((x - L) / pw) * (N - 1))); }
     svg.addEventListener('pointerdown', pick); svg.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' || e.buttons) pick(e); });
+    svg.addEventListener('keydown', function (e) { var next = selected; if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next--; else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next++; else if (e.key === 'Home') next = 0; else if (e.key === 'End') next = N - 1; else return; e.preventDefault(); apply(next); });
   }
 
   /* ---------- 首頁 ---------- */
@@ -235,7 +258,7 @@
     for (var i = i0; i <= i1; i++) { var s = ms[M[i]]; counts.push(s ? s.n : 0); if (s) pts.push({ i: i - i0, med: s.med, q1: s.q1, q3: s.q3, n: s.n }); }
     var enough = pts.filter(function (x) { return x.n >= 3; });
     var last = M.length - 1, partial = (i1 === last) ? (i1 - i0) : null;
-    var h = '<div class="readout" id="ro">點圖上的月份，看當月中位單價、四分位區間與筆數。</div><div class="chartbox" id="cb">' + chartHTML({ width: Math.max(300, el.clientWidth || 340), labels: labels, series: [{ color: 'var(--accent)', pts: pts }], band: true, bars: true, counts: counts, partial: partial, dots: true, aria: p.n + ' 每月單價中位數' }) + '</div>';
+    var h = '<div class="readout" id="ro" role="status" aria-live="polite">點圖上的月份或用方向鍵選擇，看當月中位單價、四分位區間與筆數。</div><div class="chartbox" id="cb">' + chartHTML({ width: Math.max(300, el.clientWidth || 340), labels: labels, series: [{ name: p.n, color: 'var(--accent)', pts: pts }], band: true, bars: true, counts: counts, partial: partial, dots: true, aria: p.n + ' 每月單價中位數' }) + '</div>';
     h += '<p class="note">折線＝每月單價中位數（萬/坪），淡色帶＝該月中間一半成交的範圍，下方灰柱＝當月筆數。空心點代表當月不到 3 筆，不連線。' + (partial != null ? '灰底的最後一個月登錄尚未完整。' : '') + '</p>';
     if (enough.length >= 6) {
       var a = enough.slice(0, 3), b = enough.slice(-3), ma = median(a.map(function (x) { return x.med; })), mb = median(b.map(function (x) { return x.med; }));
@@ -246,7 +269,7 @@
     bindPick(document.getElementById('cb'), labels.length, 40, 10, Math.max(300, el.clientWidth || 340), function (i) {
       var x = byI[i], eligible = filt(rows, { excl: false, room: P.room }).filter(function (r) { return Math.floor(r[0] / 100) === M[i + i0]; });
       ro.innerHTML = '<b>' + labels[i] + '</b>　' + (x ? '中位 <b class="num">' + n1(x.med) + '</b> 萬/坪　區間 <span class="num">' + n1(x.q1) + '～' + n1(x.q3) + '</span>　<span class="num">' + x.n + '</span> 筆' + (x.n < 3 ? '（太少，僅供參考）' : '') : '目前條件下，資料期間內這個月沒有可計入單價的成交；不代表未售出或沒有價值。') + '<br>單價：' + unitCountText(unitCounts(eligible, 5, 10, MASK, P.excl, false), FLAGNAME);
-    });
+    }, labels);
   }
   function natKey(s) { return String(s).replace(/\d+/g, function (d) { return ('00000' + d).slice(-5); }); }
   function tabSales(el, p, rows, f) {
@@ -319,20 +342,20 @@
   }
   function drawCompare(ids, all) {
     var M = S.meta.months, data = ids.map(function (id, k) {
-      var p = S.byId[id], f = filt(all[k], { excl: true, room: 'all' }), vals = f.map(function (r) { return r[5]; }).filter(function (v) { return v != null; }), ms = monthStats(f), pts = [];
-      M.forEach(function (m, i) { var s = ms[m]; if (s && s.n >= 3) pts.push({ i: i, med: s.med, n: s.n }); });
+      var p = S.byId[id], f = filt(all[k], { excl: true, room: 'all' }), vals = f.map(function (r) { return r[5]; }).filter(function (v) { return v != null; }), ms = monthStats(f), pts = [], allPts = [];
+      M.forEach(function (m, i) { var s = ms[m]; if (s) { allPts.push({ i: i, med: s.med, n: s.n }); if (s.n >= 3) pts.push({ i: i, med: s.med, n: s.n }); } });
       var rc = {}; f.forEach(function (r) { var k2 = r[7].split('/')[0] + '房'; rc[k2] = (rc[k2] || 0) + 1; });
       var main = Object.keys(rc).sort(function (a, b) { return rc[b] - rc[a]; })[0] || '資料不足';
       var pk = all[k].filter(function (r) { return r[8] > 0 && !(r[10] & 8); }).map(function (r) { return r[8]; });
       var ok = pts.slice(0, 3), nw = pts.slice(-3), chg = pts.length >= 6 ? median(nw.map(function (x) { return x.med; })) / median(ok.map(function (x) { return x.med; })) - 1 : null;
-      return { p: p, f: f, vals: vals, sc: unitCounts(all[k], 5, 10, MASK, true, false), pts: pts, main: main, pk: median(pk), cancel: p.x / p.t, chg: chg, area: median(f.map(function (r) { return r[6]; })), tot: median(f.map(function (r) { return r[4]; })), color: COLORS[k] };
+      return { p: p, f: f, vals: vals, sc: unitCounts(all[k], 5, 10, MASK, true, false), pts: pts, allPts: allPts, main: main, pk: median(pk), cancel: p.x / p.t, chg: chg, area: median(f.map(function (r) { return r[6]; })), tot: median(f.map(function (r) { return r[4]; })), color: COLORS[k] };
     });
     var series = data.map(function (d) {
-      var base = d.pts.length ? d.pts[0].med : 1;
-      return { color: d.color, pts: d.pts.map(function (x) { return { i: x.i, n: x.n, med: S.cmpMode === 'idx' ? x.med / base * 100 : x.med }; }) };
+      var base = d.pts.length ? d.pts[0].med : null;
+      return { name:d.p.n, color: d.color, pts: d.allPts.map(function (x) { return { i: x.i, n: x.n, med: S.cmpMode === 'idx' ? (base ? x.med / base * 100 : null) : x.med }; }) };
     });
-    var h = '<a class="back" href="#">← 回建案列表</a><h1>建案比較</h1><p class="lede">以下數字都已排除特殊交易，每月不到 3 筆的月份不畫。</p><div class="row"><div class="chips"><button class="chip" data-mode="idx" aria-pressed="' + (S.cmpMode === 'idx') + '">指數（各建案第一個有效月＝100）</button><button class="chip" data-mode="abs" aria-pressed="' + (S.cmpMode === 'abs') + '">實際單價（萬/坪）</button></div></div>';
-    h += '<div class="chartbox" id="cb">' + chartHTML({ width: 340, labels: M.map(ml), series: series, dots: false, aria: '建案單價走勢比較' }) + '</div>';
+    var h = '<a class="back" href="#">← 回建案列表</a><h1>建案比較</h1><p class="lede">以下數字都已排除特殊交易，每月不到 3 筆只顯示數字及空心點，不連線。</p><div class="row"><div class="chips"><button class="chip" data-mode="idx" aria-pressed="' + (S.cmpMode === 'idx') + '">指數（各建案第一個有效月＝100）</button><button class="chip" data-mode="abs" aria-pressed="' + (S.cmpMode === 'abs') + '">實際單價（萬/坪）</button></div></div>';
+    h += '<div class="chartbox" id="cb">' + chartHTML({ width: 340, labels: M.map(ml), series: series, dots: false, valueLabel: S.cmpMode === 'idx' ? '指數（首個有效月＝100）' : '單價（萬/坪）', aria: '建案單價走勢比較' }) + '</div>';
     h += '<div class="legend">' + data.map(function (d) { return '<span><i class="dot" style="background:' + d.color + '"></i>' + esc(d.p.n) + '</span>'; }).join('') + '</div>';
     function row(label, fn) { return '<tr><td>' + label + '</td>' + data.map(function (d) { return '<td class="num">' + fn(d) + '</td>'; }).join('') + '</tr>'; }
     h += '<div class="cmp-table"><table><thead><tr><th>比較項目</th>' + data.map(function (d) { return '<th><i class="dot" style="background:' + d.color + '"></i><a href="#p-' + d.p.id + '" style="color:inherit;text-decoration:none">' + esc(d.p.n) + '</a></th>'; }).join('') + '</tr></thead><tbody>' +
@@ -349,7 +372,7 @@
     document.getElementById('tray').hidden = true; document.getElementById('dataTimes').hidden = true; document.getElementById('resaleNotice').hidden = true;
     $app.innerHTML = '<a class="back" href="#">← 回首頁</a><article class="guide"><h1>新手指南</h1><p class="lede">先找實際成交，再逐筆比較條件。資料只涵蓋指定期間，不能單靠單一數字判斷價格。</p>' +
       '<h2>第一次使用</h2><ol><li><strong>找資料：</strong><a href="#">預售屋</a>搜尋建案；<a href="#r">中古屋</a>搜尋六都路名或門牌，也可先選行政區。沒有搜尋結果不代表未售出。</li>' +
-      '<li><strong>看期間與筆數：</strong>先看資料涵蓋期間、產製日及最近成交日；最新月份可能尚未完整，樣本少時要更小心。</li>' +
+      '<li><strong>看期間與筆數：</strong>先看資料涵蓋期間、產製日及最近成交日；最新月份可能尚未完整，樣本少時要更小心。圖表可用方向鍵選月份，或展開數字表。</li>' +
       '<li><strong>逐筆比較：</strong>開啟成交明細，用日期、坪數、樓層、屋齡、型態、格局與車位條件縮小範圍，查看特殊交易標記。</li>' +
       '<li><strong>整理案例：</strong>可填入本案開價與坪數，查看相近成交；逐筆標記納入、排除及原因。開價不會上傳、儲存或放進網址。</li>' +
       '<li><strong>保存或交接：</strong>下載案例 JSON 給報告工具，或到<a href="#favorites">收藏與備份</a>保存建案、門牌、案例及篩選。備份與案例 JSON 用途不同。</li></ol>' +
