@@ -50,6 +50,11 @@ async function run() {
       assert((await page.locator('.list .note').innerText()).includes('資料期間內沒有成交'));
       let times = await page.locator('#dataTimes').innerText();
       assert(times.includes(pre.meta.built) && times.includes(formatDate(pre.meta.date_min)) && times.includes(formatDate(pre.meta.date_max)) && times.includes('可能尚未完整'));
+      await page.locator('a[href="#guide"]').click();
+      const guide = await page.locator('.guide').innerText();
+      for (const term of ['第一次使用','中位數','權狀坪數','車位拆分','特殊交易','轉手價差']) assert(guide.includes(term));
+      assert(guide.includes('沒有搜尋結果不代表未售出') && guide.includes('不是實際獲利或損失'));
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.goto(base + '#p-' + project.id);
       await page.locator('#cmpThis').waitFor();
       assert((await page.locator('#dataTimes').innerText()).includes('本建案最近一筆成交日（含特殊交易，排除已標記解約）：' + (project.latest ? formatDate(project.latest) : '未提供')));

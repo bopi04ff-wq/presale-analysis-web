@@ -345,11 +345,29 @@
     $app.querySelectorAll('[data-mode]').forEach(function (b) { b.onclick = function () { S.cmpMode = b.getAttribute('data-mode'); drawCompare(ids, all); }; });
   }
 
+  function renderGuide() {
+    document.getElementById('tray').hidden = true; document.getElementById('dataTimes').hidden = true; document.getElementById('resaleNotice').hidden = true;
+    $app.innerHTML = '<a class="back" href="#">← 回首頁</a><article class="guide"><h1>新手指南</h1><p class="lede">先找實際成交，再逐筆比較條件。資料只涵蓋指定期間，不能單靠單一數字判斷價格。</p>' +
+      '<h2>第一次使用</h2><ol><li><strong>找資料：</strong><a href="#">預售屋</a>搜尋建案；<a href="#r">中古屋</a>搜尋六都路名或門牌，也可先選行政區。沒有搜尋結果不代表未售出。</li>' +
+      '<li><strong>看期間與筆數：</strong>先看資料涵蓋期間、產製日及最近成交日；最新月份可能尚未完整，樣本少時要更小心。</li>' +
+      '<li><strong>逐筆比較：</strong>開啟成交明細，用日期、坪數、樓層、屋齡、型態、格局與車位條件縮小範圍，查看特殊交易標記。</li>' +
+      '<li><strong>整理案例：</strong>可填入本案開價與坪數，查看相近成交；逐筆標記納入、排除及原因。開價不會上傳、儲存或放進網址。</li>' +
+      '<li><strong>保存或交接：</strong>下載案例 JSON 給報告工具，或到<a href="#favorites">收藏與備份</a>保存建案、門牌、案例及篩選。備份與案例 JSON 用途不同。</li></ol>' +
+      '<h2>常見名詞</h2><dl class="guide-terms">' +
+      '<dt>中位數</dt><dd>把數字由小到大排好，取中間位置；例如 10、20、100 的中位數是 20。它不是平均數；樣本組成或筆數改變時，中位數也可能改變。</dd>' +
+      '<dt>權狀坪數與不含車位坪數</dt><dd>權狀記載可能包含主建物、附屬建物及共有部分，車位是否合併記載需看個別資料。本工具的不含車位坪數，是建物移轉總面積減車位移轉面積，再換算成坪並四捨五入；與實際權狀或室內使用面積不一定相同。</dd>' +
+      '<dt>車位拆分</dt><dd>總價可能包含車位；車位金額或面積缺漏、為零或無法分拆時，不能推定沒有車位，也不能可靠推算本案單價。畫面會標示待確認，應向交易資料及權狀查證。</dd>' +
+      '<dt>特殊交易</dt><dd>系統依公開資料欄位及備註等規則標記親友、店面、解約等情況；不同資料類型的排除規則不完全相同。規則可能漏判，沒有標記不保證交易條件一般。</dd>' +
+      '<dt>轉手價差</dt><dd>後次與前次成交價的差額不是實際獲利或損失；稅費、仲介費、裝修、貸款成本及車位差異都可能影響結果，同戶配對也可能不確定。</dd></dl>' +
+      '<p class="note">本工具整理政府公開資料，僅供參考；交易前請核對完整登錄、權狀與實際屋況。</p></article>';
+  }
+
   /* ---------- 路由 ---------- */
   function route() {
     var h = location.hash.replace(/^#/, ''); window.scrollTo(0, 0); closeSheet();
     if (!S.idx) return;
     if (h === 'favorites') { window.Favorites.draw(); return; }
+    if (h === 'guide') { renderGuide(); return; }
     if (h === 'r' || h.indexOf('r-') === 0) { document.getElementById('tray').hidden = true; document.getElementById('dataTimes').hidden = true; window.PSR.route(h); return; }
     document.getElementById('resaleNotice').hidden = true;
     showDataTimes(S.meta, S.meta.date_latest, '預售屋資料');
