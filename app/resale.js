@@ -258,7 +258,7 @@
   function pairBlock(title, sub, list) {
     var p = P(); if (!list.length) return '';
     var gs = list.map(function (x) { return x[3] / x[1] - 1; }), up = gs.filter(function (g) { return g > .01; }).length, dn = gs.filter(function (g) { return g < -.01; }).length, md = p.median(gs);
-    var h = '<h3 style="font-size:16px;margin:14px 0 2px">' + title + '（' + list.length + ' 組）</h3><div class="muted small">' + sub + '　價差中位 <b class="num">' + (md >= 0 ? '+' : '') + (md * 100).toFixed(1) + '%</b>；賺 ' + up + '、賠 ' + dn + '、其餘持平（±1%）</div>';
+    var h = '<h3 style="font-size:16px;margin:14px 0 2px">' + title + '（' + list.length + ' 組）</h3><div class="muted small">' + sub + '　價差中位 <b class="num">' + (md >= 0 ? '+' : '') + (md * 100).toFixed(1) + '%</b>；後次成交價較高 ' + up + ' 組、較低 ' + dn + ' 組、持平 ' + (list.length - up - dn) + ' 組（±1% 內視為持平）</div>';
     return h + list.slice().sort(function (x, y) { return y[2] - x[2]; }).map(function (x) {
       var g = x[3] / x[1] - 1, mo = Math.round((dayNum(x[2]) - dayNum(x[0])) / 30.4);
       return '<div class="pair"><div class="pt"><span>' + p.esc(x[6] || (x[5] ? x[5] + '樓' : '整棟')) + ' · ' + p.n1(x[7]) + ' 坪 · ' + p.esc(x[8]) + '</span><b class="' + (g >= 0 ? 'up' : 'dn') + '">' + (g >= 0 ? '+' : '') + (g * 100).toFixed(1) + '%</b></div>' +

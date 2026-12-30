@@ -11,7 +11,8 @@ const pre = read('index.json');
 const resale = read('r/index.json');
 const project = pre.projects[0];
 const district = resale.counties.flatMap(c => c.d)[0];
-const building = read('r/' + district.f + '.json')[0];
+const buildings = read('r/' + district.f + '.json');
+const building = buildings[0];
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8' };
 const server = http.createServer((req, res) => {
@@ -54,6 +55,11 @@ async function run() {
       await page.locator('.cmp-table').waitFor();
       assert((await page.locator('.cmp-table').innerText()).includes(project.n));
 
+      // Three synthetic pairs exercise higher, lower and roughly equal prices.
+      const sample = JSON.parse(JSON.stringify(buildings));
+      sample[0].p = [[20250101,100,20260101,110,1,2,'2樓',30,'3/2/2'], [20250101,100,20260101,90,1,2,'2樓',30,'3/2/2'], [20250101,100,20260101,100.5,1,2,'2樓',30,'3/2/2']];
+      sample[0].q = [];
+      await context.route('**/data/r/' + district.f + '.json', route => route.fulfill({ json: sample }));
       await page.goto(base + '#r');
       await page.locator('#rglobalq').waitFor();
       await page.locator('#rglobalq').fill(building.a);
@@ -65,6 +71,12 @@ async function run() {
         await page.locator('[data-t="' + tab + '"]').click();
         assert.equal(await page.locator('[data-t="' + tab + '"]').getAttribute('aria-selected'), 'true');
         assert.notEqual((await page.locator('#bp').innerText()).trim(), '');
+        if (tab === 'pair') {
+          const text = await page.locator('#bp').innerText();
+          assert(text.includes('後次成交價較高 1 組、較低 1 組、持平 1 組'));
+          assert(text.includes('價差不是實際賺賠'));
+          assert(text.includes('稅費') && text.includes('車位') && text.includes('裝修') && text.includes('戶別不確定'));
+        }
       }
       await page.locator('#rcmpthis').click();
       await page.locator('#rcompare').click();
