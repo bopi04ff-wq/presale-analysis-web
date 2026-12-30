@@ -205,7 +205,7 @@
     var vals = rows.map(function (r) { return r[3]; }).filter(function (v) { return v != null; });
     var h = '<a class="back" href="#r-' + fid + '">← 回' + p.esc(f.d.n) + '</a><div class="phead"><h1>' + p.esc(b.a) + '</h1><div class="muted small">' + p.esc(f.c.n + f.d.n) + ' · ' + p.esc(b.ty) + (b.by ? ' · ' + (b.by + 1911) + ' 年完工（屋齡約 ' + (new Date().getFullYear() - 1911 - b.by) + ' 年）' : '') + '</div><button class="cmpbtn" id="rcmpthis" aria-pressed="' + selected(fid, b.id) + '">' + (selected(fid, b.id) ? '已加入比較' : '＋加入比較') + '</button></div>';
     h += '<div class="tiles"><div class="tile"><div class="k">單價中位數</div><div class="v">' + p.n1(p.median(vals)) + ' <small>萬/坪</small></div></div><div class="tile"><div class="k">計入筆數／全部</div><div class="v">' + p.n0(rows.length) + ' <small>／ ' + p.n0(b.r.length) + '</small></div></div></div>';
-    h += verdict(f, b, arr, vals.length);
+    h += verdict(f, b, arr);
     h += '<div class="row"><label class="switch"><input id="bx" type="checkbox"' + (B.excl ? ' checked' : '') + '>排除特殊交易</label></div>';
     h += '<div class="tabs" role="tablist">' + [['trend', '走勢'], ['list', '成交明細'], ['pair', '轉手價差（' + (b.p.length + b.q.length) + '）'], ['about', '說明']].map(function (t) { return '<button class="tab" role="tab" data-t="' + t[0] + '" aria-selected="' + (B.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><div id="bp"></div>';
     p.$app.innerHTML = h;
@@ -222,14 +222,15 @@
     arr.forEach(function (b) { if (b.ty !== ty) return; var g = false; b.r.forEach(function (r) { if (r[3] != null && !(r[8] & mask)) { v.push(r[3]); g = true; } }); if (g) nb++; });
     return (peerCache[k] = { med: P().median(v), n: v.length, nb: nb });
   }
-  function verdict(f, b, arr, n) {
-    var p = P(), me = p.median(b.r.filter(function (r) { return r[3] != null && !(r[8] & R.idx.meta.excl); }).map(function (r) { return r[3]; }));
-    if (me == null || n === 0) return '<div class="verdict">這棟沒有可比較的有效成交（可能都是特殊交易），無法判讀行情。</div>';
+  function verdict(f, b, arr) {
+    var p = P(), prices = b.r.filter(function (r) { return r[3] != null && !(r[8] & R.idx.meta.excl); }).map(function (r) { return r[3]; });
+    var n = prices.length, me = p.median(prices), condition = '一句話比較固定排除特殊交易，僅計有單價的成交；同區同型態資料包含本門牌，不隨頁面開關變更。';
     var pe = peerMed(f.d.f, arr, b.ty), out;
-    if (pe.n < 30) out = '同區同型態（' + p.esc(b.ty) + '）的樣本只有 ' + pe.n + ' 筆，不夠拿來比。';
-    else { var d = (me / pe.med - 1) * 100; out = '中位單價 <b class="num">' + p.n1(me) + '</b> 萬/坪，比' + p.esc(f.d.n) + '的' + p.esc(b.ty) + '中位（' + p.n1(pe.med) + '，共 ' + p.n0(pe.n) + ' 筆）' + (Math.abs(d) < 3 ? '差不多' : (d > 0 ? '<b>高 ' : '<b>低 ') + Math.abs(d).toFixed(0) + '%</b>') + '。'; }
+    if (me == null) return '<div class="verdict">本門牌符合條件的成交 0 筆；同區同型態共 ' + pe.nb + ' 個門牌、' + pe.n + ' 筆，無法比較。<br><span class="muted small">' + condition + '</span></div>';
+    if (pe.n < 30) out = '本門牌 ' + n + ' 筆；同區同型態（' + p.esc(b.ty) + '）共 ' + pe.nb + ' 個門牌、' + pe.n + ' 筆，不足 30 筆，無法比較。';
+    else { var d = (me / pe.med - 1) * 100; out = '本門牌 ' + n + ' 筆，中位單價 <b class="num">' + p.n1(me) + '</b> 萬/坪；' + p.esc(f.d.n) + '同型態（' + p.esc(b.ty) + '）共 ' + pe.nb + ' 個門牌、' + p.n0(pe.n) + ' 筆，中位數 ' + p.n1(pe.med) + ' 萬/坪，' + (Math.abs(d) < 3 ? '兩者差不多' : (d > 0 ? '本門牌<b>高 ' : '本門牌<b>低 ') + Math.abs(d).toFixed(0) + '%</b>') + '。'; }
     var warn = n < 3 ? '這棟只有 ' + n + ' 筆有效成交，只能參考。' : (n < 8 ? '這棟有效成交 ' + n + ' 筆，樣本偏少。' : '');
-    return '<div class="verdict"><b>一句話：</b>' + out + (warn ? '<br><span class="warnline">' + warn + '</span>' : '') + '<br><span class="muted small">單價差也可能來自屋齡、樓層、坪數與屋況，不一定代表貴或便宜。</span></div>';
+    return '<div class="verdict"><b>一句話：</b>' + out + (warn ? '<br><span class="warnline">' + warn + '</span>' : '') + '<br><span class="muted small">' + condition + ' 單價差也可能來自屋齡、樓層、坪數與屋況，不一定代表貴或便宜。</span></div>';
   }
   function tTrend(el, b, rows) {
     var p = P(), ms = R.idx.meta.months, g = {}, pts = [], counts = ms.map(function () { return 0; });

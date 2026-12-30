@@ -184,12 +184,19 @@
     ({ trend: tabTrend, sales: tabSales, list: tabList, about: tabAbout })[P.tab](el, p, rows, f);
   }
   function verdictPre(p, vals) {
-    var me = median(vals); if (me == null) return '<div class="verdict">這個條件下沒有可比較的有效成交，無法判讀行情。</div>';
-    var peers = S.idx.filter(function (x) { return x.c === p.c && x.d === p.d && x.id !== p.id && x.t >= 10 && x.m != null; }), out;
-    if (peers.length < 3) out = p.cn + p.d + '成交 10 筆以上的其他建案不到 3 個，不夠拿來比。';
-    else { var pm = median(peers.map(function (x) { return x.m; })), d = (me / pm - 1) * 100; out = '中位單價 <b class="num">' + n1(me) + '</b> 萬/坪，比' + esc(p.d) + '其他 ' + peers.length + ' 個預售建案的中位（' + n1(pm) + '）' + (Math.abs(d) < 3 ? '差不多' : (d > 0 ? '<b>高 ' : '<b>低 ') + Math.abs(d).toFixed(0) + '%</b>') + '。'; }
-    var warn = vals.length < 8 ? '這個條件下只有 ' + vals.length + ' 筆有效成交，樣本偏少。' : '';
-    return '<div class="verdict"><b>一句話：</b>' + out + (warn ? '<br><span class="warnline">' + warn + '</span>' : '') + '<br><span class="muted small">預售屋單價含公設，也受樓層、棟別、交屋時間影響，不一定代表貴或便宜。</span></div>';
+    var me = median(vals), opts = S.proj, shard = S.shards[p.c] || {};
+    var room = { all: '全部房型', '1': '套房～1房', '2': '2房', '3': '3房', '4': '4房以上' }[opts.room];
+    var condition = room + '、' + (opts.excl ? '排除特殊交易' : '包含特殊交易') + '；僅計有單價的成交';
+    var peers = S.idx.filter(function (x) { return x.c === p.c && x.d === p.d && x.id !== p.id && x.t >= 10 && shard[x.id]; }).map(function (x) {
+      var prices = filt(shard[x.id], opts).map(function (r) { return r[5]; }).filter(function (v) { return v != null; });
+      return { med: median(prices), count: prices.length };
+    }).filter(function (x) { return x.med != null; });
+    var count = peers.reduce(function (sum, x) { return sum + x.count; }, 0), out;
+    if (me == null) out = '本案符合條件且有單價的成交 0 筆；同區其他原始成交 10 筆以上的建案，符合條件者 ' + peers.length + ' 個、共 ' + count + ' 筆，無法比較。';
+    else if (peers.length < 3) out = '本案 ' + vals.length + ' 筆；同區其他原始成交 10 筆以上的建案，符合條件者只有 ' + peers.length + ' 個、共 ' + count + ' 筆，不足 3 個建案，無法比較。';
+    else { var pm = median(peers.map(function (x) { return x.med; })), d = (me / pm - 1) * 100; out = '本案 ' + vals.length + ' 筆，中位單價 <b class="num">' + n1(me) + '</b> 萬/坪；同區其他原始成交 10 筆以上的 ' + peers.length + ' 個建案共 ' + count + ' 筆，各建案中位數的中位數為 ' + n1(pm) + ' 萬/坪，' + (Math.abs(d) < 3 ? '兩者差不多' : (d > 0 ? '本案<b>高 ' : '本案<b>低 ') + Math.abs(d).toFixed(0) + '%</b>') + '。'; }
+    var warn = vals.length > 0 && vals.length < 8 ? '本案符合條件的成交偏少。' : '';
+    return '<div class="verdict"><b>一句話：</b>' + out + '<br><span class="muted small">比較條件：' + condition + '。預售屋單價含公設，也受樓層、棟別、交屋時間影響，不一定代表貴或便宜。</span>' + (warn ? '<br><span class="warnline">' + warn + '</span>' : '') + '</div>';
   }
   function tabTrend(el, p, rows, f) {
     var M = S.meta.months, i0 = M.indexOf(Math.floor(p.lo / 100)), i1 = M.indexOf(Math.floor(p.hi / 100)), labels = M.slice(i0, i1 + 1).map(ml);

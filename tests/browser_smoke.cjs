@@ -67,6 +67,10 @@ async function run() {
       await result.waitFor({ timeout: 30000 });
       await result.click();
       await page.locator('#rcmpthis').waitFor();
+      const resaleVerdict = await page.locator('.verdict').innerText();
+      assert(resaleVerdict.includes('固定排除特殊交易'));
+      await page.locator('#bx').click();
+      assert.equal(await page.locator('.verdict').innerText(), resaleVerdict);
       for (const tab of ['trend', 'list', 'pair', 'about']) {
         await page.locator('[data-t="' + tab + '"]').click();
         assert.equal(await page.locator('[data-t="' + tab + '"]').getAttribute('aria-selected'), 'true');
@@ -91,6 +95,29 @@ async function run() {
       assert.deepEqual(errors, []);
       await context.close();
       console.log('PASS browser ' + width + 'px: all page types, tabs, search, comparison and old links');
+
+      // Different prices and special flags demonstrate that both sides use the same filters.
+      const checkContext = await browser.newContext({ viewport: { width, height: 850 } });
+      const checkPage = await checkContext.newPage();
+      const checkErrors = [];
+      checkPage.on('pageerror', error => checkErrors.push(error.message));
+      const date = pre.meta.months[0] * 100 + 1;
+      const syntheticProjects = Array.from({ length: 4 }, (_, i) => ({ ...project, id: String(i + 1).padStart(8, '0'), c: 'z', cn: '測試市', d: '測試區', n: '合成建案' + i, t: 10, lo: date, hi: date }));
+      const row = (room, price, flag) => [date, 2, 'A', '1', 1000, price, 30, room + '/2/1', 0, '', flag, '', 'A棟1號'];
+      const syntheticRows = [row(2, 10, 0), row(2, 30, 1), ...Array.from({ length: 8 }, () => row(3, 20, 0))];
+      await checkContext.route('https://**', route => route.abort());
+      await checkContext.route('**/data/index.json', route => route.fulfill({ json: { ...pre, projects: syntheticProjects } }));
+      await checkContext.route('**/data/z.json', route => route.fulfill({ json: syntheticProjects.map(x => ({ id: x.id, rows: syntheticRows })) }));
+      await checkPage.goto(base + '#p-' + syntheticProjects[0].id);
+      await checkPage.locator('[data-room="2"]').click();
+      let verdict = await checkPage.locator('.verdict').innerText();
+      assert(verdict.includes('本案 1 筆') && verdict.includes('3 個建案共 3 筆') && verdict.includes('排除特殊交易'));
+      await checkPage.locator('#excl').click();
+      verdict = await checkPage.locator('.verdict').innerText();
+      assert(verdict.includes('本案 2 筆') && verdict.includes('3 個建案共 6 筆') && verdict.includes('包含特殊交易'));
+      assert.deepEqual(checkErrors, []);
+      await checkContext.close();
+      console.log('PASS browser ' + width + 'px: matching room and special-transaction filters on both sides');
     }
   } finally {
     if (browser) await browser.close();
