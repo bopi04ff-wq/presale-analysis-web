@@ -1,7 +1,7 @@
 // 中古屋（六都）：資料來自 data/r/index.json 與 data/r/<縣市代碼>_<區序>.json
 (function () {
   'use strict';
-  var R = { idx: null, shards: {}, q: '', ty: '全部', sort: 'cnt', shown: 40, cmp: [], bt: { tab: 'trend', excl: true, listN: 60 } };
+  var R = { idx: null, shards: {}, searchShards: {}, searchQ: '', searchCounty: '', searchAge: 'all', searchShown: 40, searchVersion: 0, q: '', age: 'all', ty: '全部', sort: 'cnt', shown: 40, cmp: [], bt: { tab: 'trend', excl: true, listN: 60 } };
   var FN = { 1: '親友/配偶等', 2: '預售屋分件', 4: '協議價購', 8: '政府標售', 16: '地清/繼承標售', 32: '僅車位', 64: '含公設保留地', 128: '畸零地/都更', 256: '農舍/農作物', 512: '含租約', 1024: '地上權', 2048: '債權債務', 4096: '增建/未登記', 8192: '含裝潢家具', 16384: '毛胚', 32768: '單價缺漏' };
   var INFO = 4096 | 8192 | 16384;   // 只提醒、不排除
   function P() { return window.PS; }
@@ -20,6 +20,52 @@
     return null;
   }
   function err(e) { P().$app.innerHTML = '<p>資料載入失敗：' + P().esc(e.message) + '。請重新整理。</p>'; }
+  function normalize(s) { return String(s || '').normalize('NFKC').replace(/台/g, '臺').replace(/\s+/g, '').toLowerCase(); }
+  function ageOf(by) { var year = Number(by) + 1911, now = new Date().getFullYear(); return by && year >= 1800 && year <= now ? now - year : null; }
+  function ageMatches(by, range) {
+    var age = ageOf(by);
+    if (range === 'all') return true;
+    if (range === 'unknown') return age === null;
+    if (age === null) return false;
+    if (range === '40+') return age >= 40;
+    var bounds = range.split('-').map(Number); return age >= bounds[0] && age <= bounds[1];
+  }
+  function ageOptions(current) {
+    return [['all','全部屋齡'],['0-9','0～9 年'],['10-19','10～19 年'],['20-29','20～29 年'],['30-39','30～39 年'],['40+','40 年以上'],['unknown','屋齡不詳']].map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === current ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('');
+  }
+  function searchShard(c) {
+    if (R.searchShards[c]) return Promise.resolve(R.searchShards[c]);
+    return P().fetchJSON('data/r/search-' + c + '.json').then(function (data) { R.searchShards[c] = data; return data; });
+  }
+  function drawSearch() {
+    var p = P(), q = normalize(R.searchQ), version = ++R.searchVersion;
+    var results = document.getElementById('rsearchresults'), districts = document.getElementById('rdistricts');
+    if (!results || !districts) return;
+    if (!q) { districts.hidden = false; results.innerHTML = ''; return; }
+    districts.hidden = true;
+    if (q.length < 2) { results.innerHTML = '<p class="note">請輸入至少兩個字搜尋路名或門牌。</p>'; return; }
+    results.innerHTML = '<p class="loading">正在搜尋門牌…</p>';
+    var counties = R.idx.counties.filter(function (c) { return !R.searchCounty || R.searchCounty === c.c; });
+    Promise.all(counties.map(function (c) { return searchShard(c.c); })).then(function (arrays) {
+      if (version !== R.searchVersion || location.hash !== '#r' || !document.getElementById('rsearchresults')) return;
+      var found = [];
+      arrays.forEach(function (rows) { rows.forEach(function (b) {
+        var place = findDist(b[0]);
+        if (place && ageMatches(b[4], R.searchAge) && normalize(place.c.n + place.d.n + b[2]).indexOf(q) !== -1) found.push({ b: b, place: place });
+      }); });
+      var h = '<div class="count-line">符合 ' + p.n0(found.length) + ' 個門牌</div><div class="list">';
+      h += found.slice(0, R.searchShown).map(function (x) { var b = x.b, age = ageOf(b[4]);
+        return '<a class="dcard" href="#r-' + b[0] + '-' + b[1] + '"><div><div class="nm">' + p.esc(b[2]) + '</div><div class="meta">' + p.esc(x.place.c.n + x.place.d.n) + ' · ' + p.esc(b[3]) + ' · ' + (age === null ? '屋齡不詳' : '屋齡約 ' + age + ' 年') + ' · 有效成交 ' + p.n0(b[6]) + ' 筆</div></div><div class="px"><b>' + p.n1(b[5]) + '</b> <span>萬/坪</span></div></a>';
+      }).join('') || '<p class="note">沒有符合的門牌，請試試放寬條件或只輸入路名。</p>';
+      h += '</div>' + (found.length > R.searchShown ? '<button class="more" id="rsearchmore">再顯示 40 筆（還有 ' + p.n0(found.length - R.searchShown) + ' 筆）</button>' : '');
+      results.innerHTML = h;
+      var more = document.getElementById('rsearchmore'); if (more) more.onclick = function () { R.searchShown += 40; drawSearch(); };
+    }).catch(function () {
+      if (version !== R.searchVersion || location.hash !== '#r') return;
+      results.innerHTML = '<p class="note">門牌資料載入失敗，請重試。</p><button class="more" id="rsearchretry">重新搜尋</button>';
+      document.getElementById('rsearchretry').onclick = drawSearch;
+    });
+  }
 
   function saveCompare() { try { localStorage.setItem('resale_cmp', JSON.stringify(R.cmp)); } catch (e) {} }
   function loadCompare() {
@@ -73,7 +119,8 @@
 
   /* ---------- 首頁：縣市 → 行政區 ---------- */
   function home() {
-    var p = P(), m = R.idx.meta, ms = m.months, h = seg('res') + '<h1>中古屋行情：先選行政區</h1><p class="lede">六都（臺北、新北、桃園、臺中、臺南、高雄）共 ' + p.n0(m.rows) + ' 筆住宅成屋成交，交易日 ' + p.ml(ms[0]) + ' 起。中古屋登記資料沒有社區名稱，所以依行政區與門牌整理；預售屋首次登記、車位單賣已不計入。</p>';
+    var p = P(), m = R.idx.meta, ms = m.months, h = seg('res') + '<h1>中古屋行情：搜尋門牌或選行政區</h1><p class="lede">六都（臺北、新北、桃園、臺中、臺南、高雄）共 ' + p.n0(m.rows) + ' 筆住宅成屋成交，交易日 ' + p.ml(ms[0]) + ' 起。中古屋登記資料沒有社區名稱，所以依行政區與門牌整理；預售屋首次登記、車位單賣已不計入。</p>';
+    h += '<div class="search"><input id="rglobalq" type="search" placeholder="搜尋六都路名或門牌，如德惠街12號" value="' + p.esc(R.searchQ) + '" aria-label="搜尋六都路名或門牌"></div><div class="row"><select id="rglobalcounty" aria-label="搜尋縣市"><option value="">全部六都</option>' + R.idx.counties.map(function (c) { return '<option value="' + p.esc(c.c) + '"' + (R.searchCounty === c.c ? ' selected' : '') + '>' + p.esc(c.n) + '</option>'; }).join('') + '</select><select id="rglobalage" aria-label="搜尋屋齡">' + ageOptions(R.searchAge) + '</select></div><p class="note">屋齡以完工年份估算；不詳者僅顯示在「全部屋齡」或「屋齡不詳」。門牌僅包含資料期間有成交者。</p><div id="rsearchresults" aria-live="polite"></div><div id="rdistricts">';
     R.idx.counties.forEach(function (c) {
       h += '<h2 style="font-size:18px;margin:18px 0 6px">' + p.esc(c.n) + '</h2><div class="list">';
       c.d.forEach(function (d) {
@@ -81,7 +128,11 @@
       });
       h += '</div>';
     });
-    p.$app.innerHTML = h;
+    p.$app.innerHTML = h + '</div>';
+    document.getElementById('rglobalq').addEventListener('input', p.debounce(function (e) { R.searchQ = e.target.value; R.searchShown = 40; drawSearch(); }, 200));
+    document.getElementById('rglobalcounty').onchange = function (e) { R.searchCounty = e.target.value; R.searchShown = 40; drawSearch(); };
+    document.getElementById('rglobalage').onchange = function (e) { R.searchAge = e.target.value; R.searchShown = 40; drawSearch(); };
+    drawSearch();
   }
 
   /* ---------- 行政區頁：趨勢＋建築列表 ---------- */
@@ -99,7 +150,7 @@
     h += '<div class="search"><input id="rq" type="search" placeholder="輸入路名或門牌，如「德惠街」" value="' + p.esc(R.q) + '" aria-label="搜尋門牌"></div>';
     var types = ['全部', '大樓', '華廈', '公寓', '透天', '套房'];
     h += '<div class="row"><div class="chips" role="group" aria-label="建物型態">' + types.map(function (t) { return '<button class="chip" data-ty="' + t + '" aria-pressed="' + (R.ty === t) + '">' + t + '</button>'; }).join('') + '</div>' +
-      '<select id="rsort" aria-label="排序">' + [['cnt', '成交筆數多到少'], ['hi', '單價高到低'], ['lo', '單價低到高'], ['age', '屋齡新到舊'], ['pair', '轉手組數多到少']].map(function (o) { return '<option value="' + o[0] + '"' + (R.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
+      '<select id="rage" aria-label="屋齡">' + ageOptions(R.age) + '</select><select id="rsort" aria-label="排序">' + [['cnt', '成交筆數多到少'], ['hi', '單價高到低'], ['lo', '單價低到高'], ['age', '屋齡新到舊'], ['pair', '轉手組數多到少']].map(function (o) { return '<option value="' + o[0] + '"' + (R.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div><p class="note">屋齡以完工年份估算；不詳者可選「屋齡不詳」查看。</p>';
     h += '<div class="count-line" id="rcnt"></div><div class="list" id="rlist"></div><div id="rmore"></div>';
     p.$app.innerHTML = h;
     var byI = {}; pts.forEach(function (x) { byI[x.i] = x; });
@@ -108,12 +159,13 @@
     });
     document.getElementById('rq').addEventListener('input', p.debounce(function (e) { R.q = e.target.value; R.shown = 40; drawBList(fid, arr); }, 160));
     document.getElementById('rsort').addEventListener('change', function (e) { R.sort = e.target.value; R.shown = 40; drawBList(fid, arr); });
+    document.getElementById('rage').addEventListener('change', function (e) { R.age = e.target.value; R.shown = 40; drawBList(fid, arr); });
     p.$app.querySelectorAll('[data-ty]').forEach(function (b) { b.onclick = function () { R.ty = b.getAttribute('data-ty'); R.shown = 40; p.$app.querySelectorAll('[data-ty]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); drawBList(fid, arr); }; });
     drawBList(fid, arr);
   }
   function drawBList(fid, arr) {
     var p = P(), q = R.q.trim().toLowerCase(), list = [];
-    arr.forEach(function (b, i) { if (R.ty !== '全部' && b.ty !== R.ty) return; if (q && b.a.toLowerCase().indexOf(q) < 0) return; list.push([b, i]); });
+    arr.forEach(function (b, i) { if (R.ty !== '全部' && b.ty !== R.ty) return; if (!ageMatches(b.by, R.age)) return; if (q && normalize(b.a).indexOf(normalize(q)) < 0) return; list.push([b, i]); });
     var srt = { cnt: function (x, y) { return y[0].k - x[0].k; }, hi: function (x, y) { return (y[0].m || 0) - (x[0].m || 0); }, lo: function (x, y) { return (x[0].m == null) - (y[0].m == null) || (x[0].m || 0) - (y[0].m || 0); }, age: function (x, y) { return (y[0].by || 0) - (x[0].by || 0); }, pair: function (x, y) { return (y[0].p.length + y[0].q.length) - (x[0].p.length + x[0].q.length) || y[0].k - x[0].k; } }[R.sort];
     list.sort(srt);
     document.getElementById('rcnt').textContent = '符合 ' + p.n0(list.length) + ' 棟建築（只列有成交的門牌）';

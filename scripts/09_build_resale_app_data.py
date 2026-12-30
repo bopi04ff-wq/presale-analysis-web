@@ -34,6 +34,7 @@ D = collections.defaultdict(list)                    # (cc, county, district) ->
 for (cc, cn, d, bk), rs in B.items(): D[(cc, cn, d)].append((bk, rs))
 index = {"meta": {"built": datetime.date.today().isoformat(), "months": months, "excl": EXCL, "flags": FL}, "counties": []}
 cmap = collections.OrderedDict()
+search = collections.defaultdict(list)
 tot_rows = 0
 for (cc, cn, d), blds in sorted(D.items(), key=lambda kv: (kv[0][0], -sum(len(b[1]) for b in kv[1]))):
     ci = cmap.setdefault(cc, {"c": cc, "n": cn, "d": []})
@@ -66,6 +67,7 @@ for (cc, cn, d), blds in sorted(D.items(), key=lambda kv: (kv[0][0], -sum(len(b[
         qs = PP.get((cc, cn, d, bk), []); pairs_n += len(qs)
         lines.append({"id": hashlib.md5(("%s|%s|%s" % (cn, d, bk)).encode("utf-8")).hexdigest()[:8], "q": qs, "a": bk[len(cn) + len(d):] if bk.startswith(cn + d) else bk, "t": len(rs), "k": len([x for x in cl if x is not None]), "m": round(st.median([x for x in cl if x]), 1) if [x for x in cl if x] else None,
                       "by": int(st.median(ages)) if ages else None, "ty": collections.Counter(TYPE.get(r["建物型態"], "") for r in rs).most_common(1)[0][0], "p": prs, "r": out_rows})
+    search[cc].extend([[fid, b["id"], b["a"], b["ty"], b["by"], b["m"], b["k"]] for b in lines])
     tot_rows += n_all
     with open(os.path.join(OUT, fid + ".json"), "w", encoding="utf-8") as fh:
         fh.write("[\n" + ",\n".join(json.dumps(l, ensure_ascii=False, separators=(",", ":")) for l in lines) + "\n]\n")
@@ -77,6 +79,9 @@ for (cc, cn, d), blds in sorted(D.items(), key=lambda kv: (kv[0][0], -sum(len(b[
     ci["d"].append({"n": d, "f": fid, "t": n_all, "k": n_clean, "b": len(lines), "m": round(st.median(allv), 1) if allv else None, "s": ser, "c": cnt, "p": pairs_n})
 index["counties"] = list(cmap.values())
 index["meta"]["rows"] = tot_rows
+for cc, entries in search.items():
+    with open(os.path.join(OUT, "search-" + cc + ".json"), "w", encoding="utf-8") as fh:
+        json.dump(entries, fh, ensure_ascii=False, separators=(",", ":"))
 json.dump(index, open(os.path.join(OUT, "index.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 tot = sum(os.path.getsize(os.path.join(OUT, x)) for x in os.listdir(OUT))
 print("districts", sum(len(c["d"]) for c in index["counties"]), "rows", tot_rows, "files", len(os.listdir(OUT)), "bytes", tot, "max", max(os.path.getsize(os.path.join(OUT, x)) for x in os.listdir(OUT)))

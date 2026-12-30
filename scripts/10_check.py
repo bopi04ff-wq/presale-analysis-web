@@ -8,6 +8,19 @@ dists = sum(len(c["d"]) for c in res["counties"])
 checks = [("預售屋筆數", pre["total"], 60000), ("預售屋建案數", pre["projects"], 3000),
           ("中古屋筆數", res["meta"]["rows"], 140000), ("中古屋行政區數", dists, 140)]
 bad = False
+for county in res["counties"]:
+    filename = os.path.join(APP, "r", "search-" + county["c"] + ".json")
+    try:
+        with open(filename, encoding="utf-8") as fh:
+            entries = json.load(fh)
+        districts = {d["f"] for d in county["d"]}
+        valid = (isinstance(entries, list) and len(entries) == sum(d["b"] for d in county["d"])
+                 and all(isinstance(row, list) and len(row) == 7 and row[0] in districts for row in entries)
+                 and len({(row[0], row[1]) for row in entries}) == len(entries))
+    except (OSError, ValueError, TypeError, IndexError):
+        valid = False
+    print(county["n"], "門牌搜尋索引", "OK" if valid else "異常")
+    bad |= not valid
 for name, v, lo in checks:
     print(name, v, "（下限 %d）" % lo, "OK" if v >= lo else "異常")
     bad |= v < lo
