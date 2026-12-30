@@ -1,7 +1,7 @@
 // 中古屋（六都）：資料來自 data/r/index.json 與 data/r/<縣市代碼>_<區序>.json
 (function () {
   'use strict';
-  var R = { idx: null, shards: {}, q: '', ty: '全部', sort: 'cnt', shown: 40, bt: { tab: 'trend', excl: true, listN: 60 } };
+  var R = { idx: null, shards: {}, q: '', ty: '全部', sort: 'cnt', shown: 40, cmp: [], bt: { tab: 'trend', excl: true, listN: 60 } };
   var FN = { 1: '親友/配偶等', 2: '預售屋分件', 4: '協議價購', 8: '政府標售', 16: '地清/繼承標售', 32: '僅車位', 64: '含公設保留地', 128: '畸零地/都更', 256: '農舍/農作物', 512: '含租約', 1024: '地上權', 2048: '債權債務', 4096: '增建/未登記', 8192: '含裝潢家具', 16384: '毛胚', 32768: '單價缺漏' };
   var INFO = 4096 | 8192 | 16384;   // 只提醒、不排除
   function P() { return window.PS; }
@@ -20,6 +20,56 @@
     return null;
   }
   function err(e) { P().$app.innerHTML = '<p>資料載入失敗：' + P().esc(e.message) + '。請重新整理。</p>'; }
+
+  function saveCompare() { try { localStorage.setItem('resale_cmp', JSON.stringify(R.cmp)); } catch (e) {} }
+  function loadCompare() {
+    try {
+      var items = JSON.parse(localStorage.getItem('resale_cmp') || '[]');
+      if (Array.isArray(items)) R.cmp = items.filter(function (x, i) {
+        return x && typeof x.f === 'string' && typeof x.id === 'string' && /^[a-z]_\d+$/.test(x.f) && /^[0-9a-f]{8}$/.test(x.id) && findDist(x.f) && items.findIndex(function (y) { return y && y.f === x.f && y.id === x.id; }) === i;
+      }).slice(0, 4);
+    } catch (e) { R.cmp = []; }
+  }
+  function selected(fid, id) { return R.cmp.some(function (x) { return x.f === fid && x.id === id; }); }
+  function compareTray() {
+    var t = document.getElementById('tray');
+    if (!R.cmp.length || location.hash === '#r-compare') { t.hidden = true; return; }
+    t.hidden = false;
+    t.innerHTML = '<div class="in"><span>已選 ' + R.cmp.length + ' 棟建築</span><span><button class="clear" id="rclear">清除</button> <button id="rcompare">比較</button></span></div>';
+    document.getElementById('rclear').onclick = function () { R.cmp = []; saveCompare(); compareTray(); route(location.hash.slice(1)); };
+    document.getElementById('rcompare').onclick = function () { location.hash = 'r-compare'; };
+  }
+  function toggleCompare(fid, id) {
+    var i = R.cmp.findIndex(function (x) { return x.f === fid && x.id === id; });
+    if (i >= 0) R.cmp.splice(i, 1);
+    else if (R.cmp.length < 4) R.cmp.push({ f: fid, id: id });
+    else { window.alert('最多比較 4 棟建築'); return; }
+    saveCompare(); compareTray();
+  }
+  function compare() {
+    var p = P(), chosen = R.cmp.slice();
+    if (!chosen.length) { p.$app.innerHTML = '<a class="back" href="#r">← 回中古屋列表</a><h1>中古屋比較</h1><p class="note">到建築頁按「加入比較」，最多選 4 棟。</p>'; return; }
+    p.$app.innerHTML = '<a class="back" href="#r">← 回中古屋列表</a><h1>中古屋比較</h1><p class="loading">載入成交資料中…</p>';
+    Promise.all(chosen.map(function (x) { return sh(x.f); })).then(function (arrays) {
+      if (location.hash !== '#r-compare') return;
+      var data = chosen.map(function (x, i) { return { ref: x, dist: findDist(x.f), b: arrays[i].find(function (b) { return b.id === x.id; }) }; });
+      function row(label, value) { return '<tr><td>' + label + '</td>' + data.map(function (x) { return '<td>' + (x.b ? value(x) : '資料已更新，找不到此門牌') + '</td>'; }).join('') + '</tr>'; }
+      function valid(x) { return x.b.r.filter(function (r) { return !(r[8] & R.idx.meta.excl); }); }
+      function med(x, i) { return p.median(valid(x).map(function (r) { return r[i]; }).filter(function (v) { return typeof v === 'number' && isFinite(v) && v > 0; })); }
+      var h = '<a class="back" href="#r">← 回中古屋列表</a><h1>中古屋比較</h1><p class="lede">依最近 8 季的門牌成交比較，已排除特殊交易。筆數少時，請查看個別成交。</p><div class="cmp-table"><table><thead><tr><th>項目</th>' + data.map(function (x, i) { return '<th>' + (x.b ? '<a href="#r-' + x.ref.f + '-' + x.ref.id + '">' + p.esc(x.b.a) + '</a>' : '資料不存在') + '<br><button class="cmpbtn" data-remove="' + i + '">移除</button></th>'; }).join('') + '</tr></thead><tbody>';
+      h += row('所在地', function (x) { return p.esc(x.dist.c.n + x.dist.d.n); });
+      h += row('建物型態', function (x) { return p.esc(x.b.ty); });
+      h += row('完工年份', function (x) { return x.b.by ? (x.b.by + 1911) + ' 年' : '—'; });
+      h += row('有效成交筆數', function (x) { var n = valid(x).length; return p.n0(n) + (n < 3 ? '（樣本少）' : ''); });
+      h += row('單價中位數', function (x) { return p.n1(med(x, 3)) + ' 萬/坪'; });
+      h += row('總價中位數', function (x) { return p.n0(med(x, 2)) + ' 萬'; });
+      h += row('不含車位坪數中位數', function (x) { return p.n1(med(x, 4)) + ' 坪'; });
+      h += row('最近有效成交', function (x) { var dates = valid(x).map(function (r) { return r[0]; }).filter(function (v) { return v > 0; }); return dates.length ? p.ds(Math.max.apply(null, dates)) : '—'; });
+      h += '</tbody></table></div><p class="note">門牌不等於完整社區；總價含車位、單價不含車位。不同屋齡、樓層、坪數與屋況不能直接比高低；最新成交可能尚未完成登錄。</p>';
+      p.$app.innerHTML = h;
+      p.$app.querySelectorAll('[data-remove]').forEach(function (button) { button.onclick = function () { var x = chosen[+button.getAttribute('data-remove')]; toggleCompare(x.f, x.id); compare(); }; });
+    }).catch(function (e) { if (location.hash === '#r-compare') err(e); });
+  }
 
   /* ---------- 首頁：縣市 → 行政區 ---------- */
   function home() {
@@ -85,12 +135,13 @@
     var p = P(), B = R.bt, mask = R.idx.meta.excl;
     var rows = b.r.filter(function (r) { return !(B.excl && (r[8] & mask)); });
     var vals = rows.map(function (r) { return r[3]; }).filter(function (v) { return v != null; });
-    var h = '<a class="back" href="#r-' + fid + '">← 回' + p.esc(f.d.n) + '</a><div class="phead"><h1>' + p.esc(b.a) + '</h1><div class="muted small">' + p.esc(f.c.n + f.d.n) + ' · ' + p.esc(b.ty) + (b.by ? ' · ' + (b.by + 1911) + ' 年完工（屋齡約 ' + (new Date().getFullYear() - 1911 - b.by) + ' 年）' : '') + '</div></div>';
+    var h = '<a class="back" href="#r-' + fid + '">← 回' + p.esc(f.d.n) + '</a><div class="phead"><h1>' + p.esc(b.a) + '</h1><div class="muted small">' + p.esc(f.c.n + f.d.n) + ' · ' + p.esc(b.ty) + (b.by ? ' · ' + (b.by + 1911) + ' 年完工（屋齡約 ' + (new Date().getFullYear() - 1911 - b.by) + ' 年）' : '') + '</div><button class="cmpbtn" id="rcmpthis" aria-pressed="' + selected(fid, b.id) + '">' + (selected(fid, b.id) ? '已加入比較' : '＋加入比較') + '</button></div>';
     h += '<div class="tiles"><div class="tile"><div class="k">單價中位數</div><div class="v">' + p.n1(p.median(vals)) + ' <small>萬/坪</small></div></div><div class="tile"><div class="k">計入筆數／全部</div><div class="v">' + p.n0(rows.length) + ' <small>／ ' + p.n0(b.r.length) + '</small></div></div></div>';
     h += verdict(f, b, arr, vals.length);
     h += '<div class="row"><label class="switch"><input id="bx" type="checkbox"' + (B.excl ? ' checked' : '') + '>排除特殊交易</label></div>';
     h += '<div class="tabs" role="tablist">' + [['trend', '走勢'], ['list', '成交明細'], ['pair', '轉手價差（' + (b.p.length + b.q.length) + '）'], ['about', '說明']].map(function (t) { return '<button class="tab" role="tab" data-t="' + t[0] + '" aria-selected="' + (B.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><div id="bp"></div>';
     p.$app.innerHTML = h;
+    document.getElementById('rcmpthis').onclick = function () { toggleCompare(fid, b.id); drawBuilding(fid, f, b, arr); };
     document.getElementById('bx').onchange = function (e) { B.excl = e.target.checked; drawBuilding(fid, f, b, arr); };
     p.$app.querySelectorAll('[data-t]').forEach(function (x) { x.onclick = function () { B.tab = x.getAttribute('data-t'); B.listN = 60; drawBuilding(fid, f, b, arr); }; });
     var el = document.getElementById('bp');
@@ -163,7 +214,9 @@
 
   function route(h) {
     var m;
+    compareTray();
     if (h === 'r') home();
+    else if (h === 'r-compare') compare();
     else if ((m = /^r-([a-z]_\d+)-([0-9a-f]{8})/.exec(h))) building(m[1], m[2]);
     else if ((m = /^r-([a-z]_\d+)$/.exec(h))) district(m[1]);
     else home();
@@ -171,7 +224,7 @@
   function ensure(h) {
     if (R.idx) return route(h);
     P().$app.innerHTML = '<p class="loading">載入中古屋資料…</p>';
-    P().fetchJSON('data/r/index.json').then(function (d) { R.idx = d; if (location.hash.replace(/^#/, '') === h) route(h); }).catch(err);
+    P().fetchJSON('data/r/index.json').then(function (d) { R.idx = d; loadCompare(); if (location.hash.replace(/^#/, '') === h) route(h); }).catch(err);
   }
   window.PSR = { seg: seg, route: ensure };
 })();
