@@ -22,6 +22,24 @@
   }
   function ml(m) { var s = String(m); return s.slice(0, 4) + '/' + s.slice(4, 6); }
   function flagTags(f) { var o = ''; Object.keys(FLAGNAME).forEach(function (k) { if (f & k) o += '<span class="tag' + (k < 512 && k != 4 ? ' flag' : '') + '">' + FLAGNAME[k] + '</span>'; }); return o; }
+  function unitCounts(rows, priceIndex, flagIndex, mask, exclude, positiveOnly) {
+    var s = { total: 0, included: 0, excluded: 0, missing: 0, reasons: {} };
+    rows.forEach(function (r) {
+      var missing = r[priceIndex] == null || (positiveOnly && r[priceIndex] <= 0), flags = exclude ? r[flagIndex] & mask : 0;
+      s.total++; if (missing) s.missing++;
+      if (flags) { s.excluded++; for (var bit = 1; bit <= mask; bit *= 2) if (flags & bit) s.reasons[bit] = (s.reasons[bit] || 0) + 1; }
+      else if (!missing) s.included++;
+    });
+    return s;
+  }
+  function unitReasons(s, names) {
+    var keys = Object.keys(s.reasons || {});
+    return keys.length ? keys.map(function (k) { return esc(names[k] || '其他') + ' ' + n0(s.reasons[k]); }).join('、') : '無';
+  }
+  function unitCountText(s, names) {
+    if (!s) return '筆數資料未提供';
+    return '計入 ' + n0(s.included) + ' 筆、排除 ' + n0(s.excluded) + ' 筆、單價缺漏或不可用 ' + n0(s.missing) + ' 筆；排除原因：' + unitReasons(s, names) + '。缺漏與排除可能重疊，排除原因可重複。';
+  }
   function save() { try { localStorage.setItem('ps_cmp', JSON.stringify(S.cmp)); } catch (e) {} }
   function load() { try { var v = JSON.parse(localStorage.getItem('ps_cmp') || '[]'); if (Array.isArray(v)) S.cmp = v.filter(function (x) { return S.byId[x]; }).slice(0, 4); } catch (e) {} }
   function fetchJSON(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); }); }
@@ -139,7 +157,7 @@
     document.getElementById('cnt').textContent = '符合 ' + n0(a.length) + ' 個建案';
     el.innerHTML = a.slice(0, S.shown).map(function (p) {
       var on = S.cmp.indexOf(p.id) >= 0;
-      return '<div class="card" data-id="' + p.id + '"><div><div class="nm"><a href="#p-' + p.id + '" style="color:inherit;text-decoration:none">' + esc(p.n) + '</a></div><div class="meta">' + esc(p.cn + ' ' + p.d) + ' · ' + n0(p.t) + ' 筆' + (p.mrt ? ' <span class="tag mrt">本區有捷運站</span>' : '') + '</div></div>' +
+      return '<div class="card" data-id="' + p.id + '"><div><div class="nm"><a href="#p-' + p.id + '" style="color:inherit;text-decoration:none">' + esc(p.n) + '</a></div><div class="meta">' + esc(p.cn + ' ' + p.d) + ' · ' + n0(p.t) + ' 筆' + (p.mrt ? ' <span class="tag mrt">本區有捷運站</span>' : '') + '</div><div class="meta sample-counts">單價：' + unitCountText(p.sc, FLAGNAME) + '</div></div>' +
         '<div class="px"><b>' + n1(p.m) + '</b> <span>萬/坪</span></div>' +
         '<div class="spark">' + (p.s ? spark(p.s, 150, 30) : '<span class="small muted">成交少於 10 筆，不畫走勢</span>') + '<span style="flex:1"></span><button class="cmpbtn" data-cmp="' + p.id + '" aria-pressed="' + on + '">' + (on ? '已加入比較' : '＋比較') + '</button></div></div>';
     }).join('') || '<p class="note">沒有符合的建案。試試放寬條件，或取消「只看成交 10 筆以上」。</p>';
@@ -174,10 +192,12 @@
   }
   function drawProject(p, rows) {
     var P = S.proj, f = filt(rows, P), vals = f.map(function (r) { return r[5]; }).filter(function (v) { return v != null; });
+    var eligible = filt(rows, { excl: false, room: P.room }), counts = unitCounts(eligible, 5, 10, MASK, P.excl, false);
     var tot = f.map(function (r) { return r[4]; }), on = S.cmp.indexOf(p.id) >= 0;
     var h = '<a class="back" href="#">← 回建案列表</a><div class="phead"><h1>' + esc(p.n) + '</h1><div class="muted small">' + esc(p.cn + ' ' + p.d) + ' · ' + esc(p.a) + '</div><div>' + (p.mrt ? '<span class="tag mrt">本區有捷運站</span>' : '') + '<span class="tag">成交 ' + ds(p.lo) + ' ～ ' + ds(p.hi) + '</span> <button class="cmpbtn" id="cmpThis" aria-pressed="' + on + '">' + (on ? '已加入比較' : '＋加入比較') + '</button></div></div>';
     h += '<div class="tiles"><div class="tile"><div class="k">單價中位數</div><div class="v">' + n1(median(vals)) + ' <small>萬/坪</small></div></div><div class="tile"><div class="k">單價 P10～P90</div><div class="v" style="font-size:16px">' + n1(quant(vals, .1)) + '～' + n1(quant(vals, .9)) + '</div></div>' +
-      '<div class="tile"><div class="k">總價中位數</div><div class="v">' + n0(median(tot)) + ' <small>萬</small></div></div><div class="tile"><div class="k">計入筆數／全部</div><div class="v">' + n0(f.length) + ' <small>／ ' + n0(rows.length) + '</small></div></div></div>';
+      '<div class="tile"><div class="k">總價中位數</div><div class="v">' + n0(median(tot)) + ' <small>萬</small></div></div><div class="tile"><div class="k">單價計入／符合房型</div><div class="v">' + n0(counts.included) + ' <small>／ ' + n0(counts.total) + '</small></div></div></div>';
+    h += '<p class="note sample-counts">單價統計（符合目前房型）：' + unitCountText(counts, FLAGNAME) + ' 其他房型未納入 ' + n0(rows.length - eligible.length) + ' 筆；總價另包含符合篩選但單價缺漏的資料。</p>';
     h += verdictPre(p, vals);
     h += '<div class="row"><label class="switch"><input id="excl" type="checkbox"' + (P.excl ? ' checked' : '') + '>排除特殊交易</label><div class="chips" role="group" aria-label="房型">' +
       [['all', '全部房型'], ['1', '套房～1房'], ['2', '2 房'], ['3', '3 房'], ['4', '4 房以上']].map(function (o) { return '<button class="chip" data-room="' + o[0] + '" aria-pressed="' + (P.room === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></div>';
@@ -194,7 +214,9 @@
     var me = median(vals), opts = S.proj, shard = S.shards[p.c] || {};
     var room = { all: '全部房型', '1': '套房～1房', '2': '2房', '3': '3房', '4': '4房以上' }[opts.room];
     var condition = room + '、' + (opts.excl ? '排除特殊交易' : '包含特殊交易') + '；僅計有單價的成交';
-    var peers = S.idx.filter(function (x) { return x.c === p.c && x.d === p.d && x.id !== p.id && x.t >= 10 && shard[x.id]; }).map(function (x) {
+    var candidates = S.idx.filter(function (x) { return x.c === p.c && x.d === p.d && x.id !== p.id && x.t >= 10 && shard[x.id]; }), eligiblePeers = [];
+    candidates.forEach(function (x) { eligiblePeers = eligiblePeers.concat(filt(shard[x.id], { excl: false, room: opts.room })); });
+    var peers = candidates.map(function (x) {
       var prices = filt(shard[x.id], opts).map(function (r) { return r[5]; }).filter(function (v) { return v != null; });
       return { med: median(prices), count: prices.length };
     }).filter(function (x) { return x.med != null; });
@@ -203,10 +225,10 @@
     else if (peers.length < 3) out = '本案 ' + vals.length + ' 筆；同區其他原始成交 10 筆以上的建案，符合條件者只有 ' + peers.length + ' 個、共 ' + count + ' 筆，不足 3 個建案，無法比較。';
     else { var pm = median(peers.map(function (x) { return x.med; })), d = (me / pm - 1) * 100; out = '本案 ' + vals.length + ' 筆，中位單價 <b class="num">' + n1(me) + '</b> 萬/坪；同區其他原始成交 10 筆以上的 ' + peers.length + ' 個建案共 ' + count + ' 筆，各建案中位數的中位數為 ' + n1(pm) + ' 萬/坪，' + (Math.abs(d) < 3 ? '兩者差不多' : (d > 0 ? '本案<b>高 ' : '本案<b>低 ') + Math.abs(d).toFixed(0) + '%</b>') + '。'; }
     var warn = vals.length > 0 && vals.length < 8 ? '本案符合條件的成交偏少。' : '';
-    return '<div class="verdict"><b>一句話：</b>' + out + '<br><span class="muted small">比較條件：' + condition + '。預售屋單價含公設，也受樓層、棟別、交屋時間影響，不一定代表貴或便宜。</span>' + (warn ? '<br><span class="warnline">' + warn + '</span>' : '') + '</div>';
+    return '<div class="verdict"><b>一句話：</b>' + out + '<br><span class="muted small">比較條件：' + condition + '。同區候選建案單價：' + unitCountText(unitCounts(eligiblePeers, 5, 10, MASK, opts.excl, false), FLAGNAME) + ' 預售屋單價含公設，也受樓層、棟別、交屋時間影響，不一定代表貴或便宜。</span>' + (warn ? '<br><span class="warnline">' + warn + '</span>' : '') + '</div>';
   }
   function tabTrend(el, p, rows, f) {
-    var M = S.meta.months, i0 = M.indexOf(Math.floor(p.lo / 100)), i1 = M.indexOf(Math.floor(p.hi / 100)), labels = M.slice(i0, i1 + 1).map(ml);
+    var P = S.proj, M = S.meta.months, i0 = M.indexOf(Math.floor(p.lo / 100)), i1 = M.indexOf(Math.floor(p.hi / 100)), labels = M.slice(i0, i1 + 1).map(ml);
     var ms = monthStats(f), pts = [], counts = [];
     for (var i = i0; i <= i1; i++) { var s = ms[M[i]]; counts.push(s ? s.n : 0); if (s) pts.push({ i: i - i0, med: s.med, q1: s.q1, q3: s.q3, n: s.n }); }
     var enough = pts.filter(function (x) { return x.n >= 3; });
@@ -220,7 +242,8 @@
     el.innerHTML = h;
     var ro = document.getElementById('ro'), byI = {}; pts.forEach(function (x) { byI[x.i] = x; });
     bindPick(document.getElementById('cb'), labels.length, 40, 10, Math.max(300, el.clientWidth || 340), function (i) {
-      var x = byI[i]; ro.innerHTML = '<b>' + labels[i] + '</b>　' + (x ? '中位 <b class="num">' + n1(x.med) + '</b> 萬/坪　區間 <span class="num">' + n1(x.q1) + '～' + n1(x.q3) + '</span>　<span class="num">' + x.n + '</span> 筆' + (x.n < 3 ? '（太少，僅供參考）' : '') : '這個月沒有成交資料。');
+      var x = byI[i], eligible = filt(rows, { excl: false, room: P.room }).filter(function (r) { return Math.floor(r[0] / 100) === M[i + i0]; });
+      ro.innerHTML = '<b>' + labels[i] + '</b>　' + (x ? '中位 <b class="num">' + n1(x.med) + '</b> 萬/坪　區間 <span class="num">' + n1(x.q1) + '～' + n1(x.q3) + '</span>　<span class="num">' + x.n + '</span> 筆' + (x.n < 3 ? '（太少，僅供參考）' : '') : '這個月沒有可計入單價的成交資料。') + '<br>單價：' + unitCountText(unitCounts(eligible, 5, 10, MASK, P.excl, false), FLAGNAME);
     });
   }
   function natKey(s) { return String(s).replace(/\d+/g, function (d) { return ('00000' + d).slice(-5); }); }
@@ -291,7 +314,7 @@
       var main = Object.keys(rc).sort(function (a, b) { return rc[b] - rc[a]; })[0] || '—';
       var pk = all[k].filter(function (r) { return r[8] > 0 && !(r[10] & 8); }).map(function (r) { return r[8]; });
       var ok = pts.slice(0, 3), nw = pts.slice(-3), chg = pts.length >= 6 ? median(nw.map(function (x) { return x.med; })) / median(ok.map(function (x) { return x.med; })) - 1 : null;
-      return { p: p, f: f, vals: vals, pts: pts, main: main, pk: median(pk), cancel: p.x / p.t, chg: chg, area: median(f.map(function (r) { return r[6]; })), tot: median(f.map(function (r) { return r[4]; })), color: COLORS[k] };
+      return { p: p, f: f, vals: vals, sc: unitCounts(all[k], 5, 10, MASK, true, false), pts: pts, main: main, pk: median(pk), cancel: p.x / p.t, chg: chg, area: median(f.map(function (r) { return r[6]; })), tot: median(f.map(function (r) { return r[4]; })), color: COLORS[k] };
     });
     var series = data.map(function (d) {
       var base = d.pts.length ? d.pts[0].med : 1;
@@ -302,11 +325,11 @@
     h += '<div class="legend">' + data.map(function (d) { return '<span><i class="dot" style="background:' + d.color + '"></i>' + esc(d.p.n) + '</span>'; }).join('') + '</div>';
     function row(label, fn) { return '<tr><td>' + label + '</td>' + data.map(function (d) { return '<td class="num">' + fn(d) + '</td>'; }).join('') + '</tr>'; }
     h += '<div class="cmp-table"><table><thead><tr><th></th>' + data.map(function (d) { return '<th><i class="dot" style="background:' + d.color + '"></i><a href="#p-' + d.p.id + '" style="color:inherit;text-decoration:none">' + esc(d.p.n) + '</a></th>'; }).join('') + '</tr></thead><tbody>' +
-      row('所在', function (d) { return esc(d.p.cn + d.p.d); }) + row('計入筆數', function (d) { return n0(d.f.length); }) + row('單價中位數 萬/坪', function (d) { return '<b>' + n1(median(d.vals)) + '</b>'; }) +
+      row('所在', function (d) { return esc(d.p.cn + d.p.d); }) + row('單價計入／排除／缺漏', function (d) { return n0(d.sc.included) + '／' + n0(d.sc.excluded) + '／' + n0(d.sc.missing); }) + row('排除原因（可重複）', function (d) { return unitReasons(d.sc, FLAGNAME); }) + row('單價中位數 萬/坪', function (d) { return '<b>' + n1(median(d.vals)) + '</b>'; }) +
       row('單價 P10～P90', function (d) { return n1(quant(d.vals, .1)) + '～' + n1(quant(d.vals, .9)); }) + row('總價中位數 萬', function (d) { return n0(d.tot); }) + row('室內加公設中位數 坪', function (d) { return n1(d.area); }) +
       row('主力房型', function (d) { return d.main; }) + row('車位中位價 萬', function (d) { return d.pk == null ? '—' : n0(d.pk); }) + row('已申報解約率', function (d) { return (d.cancel * 100).toFixed(1) + '%'; }) +
       row('近期對最早 3 個有效月', function (d) { return d.chg == null ? '資料不足' : (d.chg >= 0 ? '+' : '') + (d.chg * 100).toFixed(1) + '%'; }) + row('本區有捷運站', function (d) { return d.p.mrt ? '是' : '否'; }) +
-      '</tbody></table></div><p class="note">不同建案的樓層、坪數組合不同，單價中位數不能直接當作誰貴誰便宜，請搭配主力房型、坪數一起看。</p>';
+      '</tbody></table></div><p class="note">單價缺漏可能與排除筆數重疊，排除原因可重複。不同建案的樓層、坪數組合不同，單價中位數不能直接當作誰貴誰便宜，請搭配主力房型、坪數一起看。</p>';
     $app.innerHTML = h;
     $app.querySelectorAll('[data-mode]').forEach(function (b) { b.onclick = function () { S.cmpMode = b.getAttribute('data-mode'); drawCompare(ids, all); }; });
   }
@@ -323,7 +346,7 @@
     else renderHome();
     drawTray();
   }
-  window.PS = { $app: $app, esc: esc, n0: n0, n1: n1, median: median, quant: quant, ds: ds, ml: ml, showDataTimes: showDataTimes, chartHTML: chartHTML, bindPick: bindPick, spark: spark, fetchJSON: fetchJSON, closeSheet: closeSheet, debounce: debounce };
+  window.PS = { $app: $app, esc: esc, n0: n0, n1: n1, median: median, quant: quant, ds: ds, ml: ml, unitCounts: unitCounts, unitReasons: unitReasons, unitCountText: unitCountText, showDataTimes: showDataTimes, chartHTML: chartHTML, bindPick: bindPick, spark: spark, fetchJSON: fetchJSON, closeSheet: closeSheet, debounce: debounce };
   window.addEventListener('hashchange', route);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
   fetchJSON('data/index.json').then(function (d) {

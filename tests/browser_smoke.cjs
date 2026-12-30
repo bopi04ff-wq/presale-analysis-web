@@ -64,6 +64,8 @@ async function run() {
       const sample = JSON.parse(JSON.stringify(buildings));
       sample[0].p = [[20250101,100,20260101,110,1,2,'2樓',30,'3/2/2'], [20250101,100,20260101,90,1,2,'2樓',30,'3/2/2'], [20250101,100,20260101,100.5,1,2,'2樓',30,'3/2/2']];
       sample[0].q = [];
+      const last = Math.max(...building.r.map(row => row[0]));
+      sample[0].r = [[last,2,1200,40,30,'3/2/2',0,90,0,'','2樓','大樓'], [last,2,1000,60,30,'3/2/2',0,90,1,'','2樓','大樓'], [last,2,1000,null,30,'3/2/2',0,90,32769,'','2樓','大樓']];
       await context.route('**/data/r/' + district.f + '.json', route => route.fulfill({ json: sample }));
       await page.goto(base + '#r');
       await page.locator('#rglobalq').waitFor();
@@ -73,10 +75,20 @@ async function run() {
       await result.click();
       await page.locator('#rcmpthis').waitFor();
       assert((await page.locator('#dataTimes').innerText()).includes('本門牌最近一筆成交日（含特殊交易，解約未辨識）：' + formatDate(Math.max(...building.r.map(row => row[0])))));
+      let resaleCounts = await page.locator('p.sample-counts').innerText();
+      assert(resaleCounts.includes('計入 1 筆、排除 2 筆、單價缺漏或不可用 1 筆'));
+      assert(resaleCounts.includes('親友/配偶等 2') && resaleCounts.includes('單價缺漏 1'));
       const resaleVerdict = await page.locator('.verdict').innerText();
       assert(resaleVerdict.includes('固定排除特殊交易'));
       await page.locator('#bx').click();
+      resaleCounts = await page.locator('p.sample-counts').innerText();
+      assert(resaleCounts.includes('計入 2 筆、排除 0 筆、單價缺漏或不可用 1 筆'));
       assert.equal(await page.locator('.verdict').innerText(), resaleVerdict);
+      await page.locator('#bx').click();
+      if (resale.meta.months.includes(Math.floor(last / 100))) {
+        await page.locator('#cb svg').click();
+        assert((await page.locator('#ro').innerText()).includes('排除原因：'));
+      }
       for (const tab of ['trend', 'list', 'pair', 'about']) {
         await page.locator('[data-t="' + tab + '"]').click();
         assert.equal(await page.locator('[data-t="' + tab + '"]').getAttribute('aria-selected'), 'true');
@@ -113,7 +125,7 @@ async function run() {
       const date = pre.meta.months[0] * 100 + 1;
       const syntheticProjects = Array.from({ length: 4 }, (_, i) => ({ ...project, id: String(i + 1).padStart(8, '0'), c: 'z', cn: '測試市', d: '測試區', n: '合成建案' + i, t: 10, lo: date, hi: date }));
       const row = (room, price, flag) => [date, 2, 'A', '1', 1000, price, 30, room + '/2/1', 0, '', flag, '', 'A棟1號'];
-      const syntheticRows = [row(2, 10, 0), row(2, 30, 1), ...Array.from({ length: 8 }, () => row(3, 20, 0))];
+      const syntheticRows = [row(2, 10, 0), row(2, 30, 1), row(2, null, 257), ...Array.from({ length: 7 }, () => row(3, 20, 0))];
       await checkContext.route('https://**', route => route.abort());
       await checkContext.route('**/data/index.json', route => route.fulfill({ json: { ...pre, projects: syntheticProjects } }));
       await checkContext.route('**/data/z.json', route => route.fulfill({ json: syntheticProjects.map(x => ({ id: x.id, rows: syntheticRows })) }));
@@ -121,9 +133,16 @@ async function run() {
       await checkPage.locator('[data-room="2"]').click();
       let verdict = await checkPage.locator('.verdict').innerText();
       assert(verdict.includes('本案 1 筆') && verdict.includes('3 個建案共 3 筆') && verdict.includes('排除特殊交易'));
+      let counts = await checkPage.locator('p.sample-counts').innerText();
+      assert(counts.includes('計入 1 筆、排除 2 筆、單價缺漏或不可用 1 筆'));
+      assert(counts.includes('親友交易 2') && counts.includes('單價缺漏 1'));
+      await checkPage.locator('#cb svg').click();
+      assert((await checkPage.locator('#ro').innerText()).includes('計入 1 筆、排除 2 筆、單價缺漏或不可用 1 筆'));
       await checkPage.locator('#excl').click();
       verdict = await checkPage.locator('.verdict').innerText();
       assert(verdict.includes('本案 2 筆') && verdict.includes('3 個建案共 6 筆') && verdict.includes('包含特殊交易'));
+      counts = await checkPage.locator('p.sample-counts').innerText();
+      assert(counts.includes('計入 2 筆、排除 0 筆、單價缺漏或不可用 1 筆'));
       assert.deepEqual(checkErrors, []);
       await checkContext.close();
       console.log('PASS browser ' + width + 'px: matching room and special-transaction filters on both sides');

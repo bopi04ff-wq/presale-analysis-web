@@ -2,6 +2,7 @@
 import sqlite3, json, os, hashlib, statistics as st, collections, datetime, re
 import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
+from summary_counts import unit_summary
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "app", "data"); os.makedirs(OUT, exist_ok=True)
 con = sqlite3.connect(os.path.join(ROOT, "data", "presale.db")); con.row_factory = sqlite3.Row
@@ -38,7 +39,8 @@ for (cc, cn, d, name), rs in P.items():
     ds = [x[0] for x in out_rows]
     completed_dates = [x[0] for x in out_rows if not (x[10] & FLAG["解約"])]
     index.append({"id": pid, "c": cc, "cn": cn, "d": d, "n": name, "t": len(rs), "k": len(clean), "m": med, "s": series, "x": cancel,
-                  "lo": min(ds), "hi": max(ds), "latest": max(completed_dates) if completed_dates else None, "mrt": 1 if (cn, d) in mrt_d else 0, "a": addr})
+                  "lo": min(ds), "hi": max(ds), "latest": max(completed_dates) if completed_dates else None, "mrt": 1 if (cn, d) in mrt_d else 0, "a": addr,
+                  "sc": unit_summary(out_rows, 5, 10, EXCLUDE_MASK)})
     shards[cc].append({"id": pid, "rows": out_rows})
 for cc, ps in shards.items():
     with open(os.path.join(OUT, "%s.json" % cc), "w", encoding="utf-8") as fh:

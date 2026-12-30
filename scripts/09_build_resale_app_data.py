@@ -4,6 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from resale_common import *
 from common import floor_of
 from district_codes import district_code
+from summary_counts import unit_summary
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "app", "data", "r"); shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
 con = sqlite3.connect(os.path.join(ROOT, "data", "presale.db")); con.row_factory = sqlite3.Row
@@ -71,8 +72,9 @@ for (cc, cn, d), blds in sorted(D.items(), key=lambda kv: (kv[0][0], -sum(len(b[
         ages = [by(r) for r in rs if by(r)]
         qs = PP.get((cc, cn, d, bk), []); pairs_n += len(qs)
         lines.append({"id": hashlib.md5(("%s|%s|%s" % (cn, d, bk)).encode("utf-8")).hexdigest()[:8], "q": qs, "a": bk[len(cn) + len(d):] if bk.startswith(cn + d) else bk, "t": len(rs), "k": len([x for x in cl if x is not None]), "m": round(st.median([x for x in cl if x]), 1) if [x for x in cl if x] else None,
-                      "by": int(st.median(ages)) if ages else None, "ty": collections.Counter(TYPE.get(r["建物型態"], "") for r in rs).most_common(1)[0][0], "p": prs, "r": out_rows})
-    search[cc].extend([[fid, b["id"], b["a"], b["ty"], b["by"], b["m"], b["k"]] for b in lines])
+                      "by": int(st.median(ages)) if ages else None, "ty": collections.Counter(TYPE.get(r["建物型態"], "") for r in rs).most_common(1)[0][0], "p": prs, "r": out_rows,
+                      "sc": unit_summary(out_rows, 3, 8, EXCL, positive_only=True)})
+    search[cc].extend([[fid, b["id"], b["a"], b["ty"], b["by"], b["m"], b["k"], b["sc"]] for b in lines])
     tot_rows += n_all
     with open(os.path.join(OUT, fid + ".json"), "w", encoding="utf-8") as fh:
         fh.write("[\n" + ",\n".join(json.dumps(l, ensure_ascii=False, separators=(",", ":")) for l in lines) + "\n]\n")
@@ -81,7 +83,9 @@ for (cc, cn, d), blds in sorted(D.items(), key=lambda kv: (kv[0][0], -sum(len(b[
         v = [x for x in v if x]; cnt[mi[mm]] = len(v)
         if len(v) >= 5: ser[mi[mm]] = round(st.median(v), 1)
     allv = [x for v in allclean.values() for x in v if x]
-    ci["d"].append({"n": d, "f": fid, "t": n_all, "k": n_clean, "b": len(lines), "m": round(st.median(allv), 1) if allv else None, "s": ser, "c": cnt, "p": pairs_n})
+    district_rows = [r for b in lines for r in b["r"] if r[0] // 100 in mi]
+    ci["d"].append({"n": d, "f": fid, "t": n_all, "k": n_clean, "b": len(lines), "m": round(st.median(allv), 1) if allv else None, "s": ser, "c": cnt, "p": pairs_n,
+                    "sc": unit_summary(district_rows, 3, 8, EXCL, positive_only=True)})
 index["counties"] = list(cmap.values())
 index["meta"]["rows"] = tot_rows
 for cc, entries in search.items():

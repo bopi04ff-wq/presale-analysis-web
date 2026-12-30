@@ -18,6 +18,18 @@ def read(path):
 
 
 class AppDataTests(unittest.TestCase):
+    def assert_summary(self, summary, rows, price_index, flag_index, mask, positive_only=False):
+        missing = lambda row: row[price_index] is None or (positive_only and row[price_index] <= 0)
+        excluded = [row for row in rows if row[flag_index] & mask]
+        included = [row for row in rows if not row[flag_index] & mask and not missing(row)]
+        self.assertEqual(summary["total"], len(rows))
+        self.assertEqual(summary["included"], len(included))
+        self.assertEqual(summary["excluded"], len(excluded))
+        self.assertEqual(summary["missing"], sum(missing(row) for row in rows))
+        reasons = {str(1 << bit): sum(bool(row[flag_index] & (1 << bit)) for row in excluded)
+                   for bit in range(mask.bit_length()) if mask & (1 << bit)}
+        self.assertEqual(summary["reasons"], {key: count for key, count in reasons.items() if count})
+
     def test_presale_index_and_shards_match(self):
         index = read(DATA / "index.json")
         projects = index["projects"]
@@ -28,6 +40,7 @@ class AppDataTests(unittest.TestCase):
         self.assertEqual(index["meta"]["date_latest"], max(p["latest"] for p in projects if p["latest"] is not None))
         expected = {(p["c"], p["id"]): p["t"] for p in projects}
         latest = {(p["c"], p["id"]): p["latest"] for p in projects}
+        summaries = {(p["c"], p["id"]): p["sc"] for p in projects}
         self.assertEqual(len(expected), len(projects))
         found = {}
         for county in {p["c"] for p in projects}:
@@ -37,6 +50,7 @@ class AppDataTests(unittest.TestCase):
                 self.assertTrue(all(isinstance(row, list) and len(row) >= 13 for row in project["rows"]))
                 completed = [row[0] for row in project["rows"] if not row[10] & 16]
                 self.assertEqual(latest[key], max(completed) if completed else None)
+                self.assert_summary(summaries[key], project["rows"], 5, 10, index["meta"]["mask"])
                 found[key] = len(project["rows"])
         self.assertEqual(found, expected)
 
@@ -54,12 +68,16 @@ class AppDataTests(unittest.TestCase):
                 codes.add(code)
                 buildings = read(DATA / "r" / (code + ".json"))
                 self.assertEqual(len(buildings), district["b"])
+                district_rows = []
                 for building in buildings:
                     key = (code, building["id"])
                     self.assertNotIn(key, expected)
                     self.assertTrue(all(isinstance(row, list) and len(row) >= 12 for row in building["r"]))
                     dates.extend(row[0] for row in building["r"])
-                    expected[key] = [code, building["id"], building["a"], building["ty"], building["by"], building["m"], building["k"]]
+                    self.assert_summary(building["sc"], building["r"], 3, 8, index["meta"]["excl"], True)
+                    district_rows.extend(row for row in building["r"] if row[0] // 100 in index["meta"]["months"])
+                    expected[key] = [code, building["id"], building["a"], building["ty"], building["by"], building["m"], building["k"], building["sc"]]
+                self.assert_summary(district["sc"], district_rows, 3, 8, index["meta"]["excl"], True)
             search = read(DATA / "r" / ("search-" + county["c"] + ".json"))
             actual = {(row[0], row[1]): row for row in search}
             self.assertEqual(len(actual), len(search))

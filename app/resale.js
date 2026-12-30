@@ -60,7 +60,7 @@
       }); });
       var h = '<div class="count-line">符合 ' + p.n0(found.length) + ' 個門牌</div><div class="list">';
       h += found.slice(0, R.searchShown).map(function (x) { var b = x.b, age = ageOf(b[4]);
-        return '<a class="dcard" href="#r-' + b[0] + '-' + b[1] + '"><div><div class="nm">' + p.esc(b[2]) + '</div><div class="meta">' + p.esc(x.place.c.n + x.place.d.n) + ' · ' + p.esc(b[3]) + ' · ' + (age === null ? '屋齡不詳' : '屋齡約 ' + age + ' 年') + ' · 有效成交 ' + p.n0(b[6]) + ' 筆</div></div><div class="px"><b>' + p.n1(b[5]) + '</b> <span>萬/坪</span></div></a>';
+        return '<a class="dcard" href="#r-' + b[0] + '-' + b[1] + '"><div><div class="nm">' + p.esc(b[2]) + '</div><div class="meta">' + p.esc(x.place.c.n + x.place.d.n) + ' · ' + p.esc(b[3]) + ' · ' + (age === null ? '屋齡不詳' : '屋齡約 ' + age + ' 年') + '</div><div class="meta sample-counts">單價：' + p.unitCountText(b[7], FN) + '</div></div><div class="px"><b>' + p.n1(b[5]) + '</b> <span>萬/坪</span></div></a>';
       }).join('') || '<p class="note">沒有符合的門牌，請試試放寬條件或只輸入路名。</p>';
       h += '</div>' + (found.length > R.searchShown ? '<button class="more" id="rsearchmore">再顯示 40 筆（還有 ' + p.n0(found.length - R.searchShown) + ' 筆）</button>' : '');
       results.innerHTML = h;
@@ -128,12 +128,13 @@
       h += row('所在地', function (x) { return p.esc(x.dist.c.n + x.dist.d.n); });
       h += row('建物型態', function (x) { return p.esc(x.b.ty); });
       h += row('完工年份', function (x) { return x.b.by ? (x.b.by + 1911) + ' 年' : '—'; });
-      h += row('有效成交筆數', function (x) { var n = valid(x).length; return p.n0(n) + (n < 3 ? '（樣本少）' : ''); });
+      h += row('單價計入／排除／缺漏', function (x) { var s = p.unitCounts(x.b.r, 3, 8, R.idx.meta.excl, true, true); return p.n0(s.included) + '／' + p.n0(s.excluded) + '／' + p.n0(s.missing); });
+      h += row('排除原因（可重複）', function (x) { return p.unitReasons(p.unitCounts(x.b.r, 3, 8, R.idx.meta.excl, true, true), FN); });
       h += row('單價中位數', function (x) { return p.n1(med(x, 3)) + ' 萬/坪'; });
       h += row('總價中位數', function (x) { return p.n0(med(x, 2)) + ' 萬'; });
       h += row('不含車位坪數中位數', function (x) { return p.n1(med(x, 4)) + ' 坪'; });
       h += row('最近有效成交', function (x) { var dates = valid(x).map(function (r) { return r[0]; }).filter(function (v) { return v > 0; }); return dates.length ? p.ds(Math.max.apply(null, dates)) : '—'; });
-      h += '</tbody></table></div><p class="note">門牌不等於完整社區；總價含車位、單價不含車位。不同屋齡、樓層、坪數與屋況不能直接比高低；最新成交可能尚未完成登錄。</p>';
+      h += '</tbody></table></div><p class="note">單價缺漏可能與排除筆數重疊，排除原因可重複；總價與坪數另排除無效值。門牌不等於完整社區；總價含車位、單價不含車位。不同屋齡、樓層、坪數與屋況不能直接比高低；最新成交可能尚未完成登錄。</p>';
       p.$app.innerHTML = h;
       p.$app.querySelectorAll('[data-remove]').forEach(function (button) { button.onclick = function () { var x = chosen[+button.getAttribute('data-remove')]; toggleCompare(x.f, x.id); compare(); }; });
     }).catch(function (e) { if (location.hash === '#r-compare') err(e); });
@@ -146,7 +147,7 @@
     R.idx.counties.forEach(function (c) {
       h += '<h2 style="font-size:18px;margin:18px 0 6px">' + p.esc(c.n) + '</h2><div class="list">';
       c.d.forEach(function (d) {
-        h += '<a class="dcard" href="#r-' + d.f + '"><div><div class="nm">' + p.esc(d.n) + '</div><div class="meta">' + p.n0(d.k) + ' 筆有效成交 · ' + p.n0(d.b) + ' 棟建築' + (d.p ? ' · <span class="tag mrt">' + p.n0(d.p) + ' 組轉手</span>' : '') + '</div></div><div class="px"><b>' + p.n1(d.m) + '</b> <span>萬/坪</span></div><div class="spark">' + p.spark(d.s, 160, 28) + '</div></a>';
+        h += '<a class="dcard" href="#r-' + d.f + '"><div><div class="nm">' + p.esc(d.n) + '</div><div class="meta">' + p.n0(d.b) + ' 棟建築' + (d.p ? ' · <span class="tag mrt">' + p.n0(d.p) + ' 組轉手</span>' : '') + '</div><div class="meta sample-counts">單價（圖表期間）：' + p.unitCountText(d.sc, FN) + '</div></div><div class="px"><b>' + p.n1(d.m) + '</b> <span>萬/坪</span></div><div class="spark">' + p.spark(d.s, 160, 28) + '</div></a>';
       });
       h += '</div>';
     });
@@ -168,7 +169,8 @@
     p.showDataTimes(R.idx.meta, latestDate(arr), '本行政區', false);
     d.s.forEach(function (v, i) { counts.push(d.c[i]); if (d.c[i] > 0 && v != null) pts.push({ i: i, med: v, n: d.c[i], q1: v, q3: v }); });
     var h = '<a class="back" href="#r">← 回行政區列表</a><h1>' + p.esc(f.c.n + d.n) + ' 中古屋</h1><div class="muted small">每月單價為已排除特殊交易的中位數；每月不到 5 筆的月份不畫</div>';
-    h += '<div class="tiles"><div class="tile"><div class="k">單價中位數</div><div class="v">' + p.n1(d.m) + ' <small>萬/坪</small></div></div><div class="tile"><div class="k">有效成交</div><div class="v">' + p.n0(d.k) + ' <small>／ ' + p.n0(d.t) + '</small></div></div></div>';
+    h += '<div class="tiles"><div class="tile"><div class="k">單價中位數</div><div class="v">' + p.n1(d.m) + ' <small>萬/坪</small></div></div><div class="tile"><div class="k">有效成交（全資料期間）</div><div class="v">' + p.n0(d.k) + ' <small>／ ' + p.n0(d.t) + '</small></div></div></div>';
+    h += '<p class="note sample-counts">單價統計（圖表期間）：' + p.unitCountText(d.sc, FN) + '</p>';
     h += '<div class="readout" id="ro">點圖上的月份看當月數字。</div><div class="chartbox" id="cb">' + p.chartHTML({ width: Math.max(300, p.$app.clientWidth || 340), labels: ms.map(p.ml), series: [{ color: 'var(--accent)', pts: pts }], bars: true, counts: counts, minN: 5, dots: true, partial: ms.length - 1, aria: f.d.n + ' 每月單價中位數' }) + '</div><p class="note">灰底為資料尚未完整的最新月份。下方灰柱＝當月有效成交筆數。</p>';
     h += '<div class="search"><input id="rq" type="search" placeholder="輸入路名或門牌，如「德惠街」" value="' + p.esc(R.q) + '" aria-label="搜尋門牌"></div>';
     var types = ['全部', '大樓', '華廈', '公寓', '透天', '套房'];
@@ -178,7 +180,9 @@
     p.$app.innerHTML = h;
     var byI = {}; pts.forEach(function (x) { byI[x.i] = x; });
     p.bindPick(document.getElementById('cb'), ms.length, 40, 10, Math.max(300, p.$app.clientWidth || 340), function (i) {
-      var x = byI[i]; document.getElementById('ro').innerHTML = '<b>' + p.ml(ms[i]) + '</b>　' + (x ? '中位 <b class="num">' + p.n1(x.med) + '</b> 萬/坪　<span class="num">' + x.n + '</span> 筆' : (d.c[i] ? '當月只有 ' + d.c[i] + ' 筆，太少不計算。' : '這個月沒有成交資料。'));
+      var x = byI[i], monthly = [];
+      arr.forEach(function (b) { b.r.forEach(function (r) { if (Math.floor(r[0] / 100) === ms[i]) monthly.push(r); }); });
+      document.getElementById('ro').innerHTML = '<b>' + p.ml(ms[i]) + '</b>　' + (x ? '中位 <b class="num">' + p.n1(x.med) + '</b> 萬/坪　<span class="num">' + x.n + '</span> 筆' : (d.c[i] ? '當月只有 ' + d.c[i] + ' 筆，太少不計算。' : '這個月沒有可計入單價的成交資料。')) + '<br>單價：' + p.unitCountText(p.unitCounts(monthly, 3, 8, R.idx.meta.excl, true, true), FN);
     });
     document.getElementById('rq').addEventListener('input', p.debounce(function (e) { R.q = e.target.value; R.shown = 40; drawBList(fid, arr); }, 160));
     document.getElementById('rsort').addEventListener('change', function (e) { R.sort = e.target.value; R.shown = 40; drawBList(fid, arr); });
@@ -194,7 +198,7 @@
     document.getElementById('rcnt').textContent = '符合 ' + p.n0(list.length) + ' 棟建築（只列有成交的門牌）';
     document.getElementById('rlist').innerHTML = list.slice(0, R.shown).map(function (x) {
       var b = x[0];
-      return '<a class="dcard" href="#r-' + fid + '-' + b.id + '"><div><div class="nm">' + p.esc(b.a) + '</div><div class="meta">' + p.esc(b.ty) + (b.by ? ' · ' + (b.by + 1911) + ' 年完工' : '') + ' · ' + b.t + ' 筆成交' + ((b.p.length + b.q.length) ? ' · <span class="tag mrt">' + (b.p.length + b.q.length) + ' 組轉手</span>' : '') + '</div></div><div class="px"><b>' + p.n1(b.m) + '</b> <span>萬/坪</span></div></a>';
+      return '<a class="dcard" href="#r-' + fid + '-' + b.id + '"><div><div class="nm">' + p.esc(b.a) + '</div><div class="meta">' + p.esc(b.ty) + (b.by ? ' · ' + (b.by + 1911) + ' 年完工' : '') + ' · ' + b.t + ' 筆成交' + ((b.p.length + b.q.length) ? ' · <span class="tag mrt">' + (b.p.length + b.q.length) + ' 組轉手</span>' : '') + '</div><div class="meta sample-counts">單價：' + p.unitCountText(b.sc, FN) + '</div></div><div class="px"><b>' + p.n1(b.m) + '</b> <span>萬/坪</span></div></a>';
     }).join('') || '<p class="note">沒有符合的建築。</p>';
     document.getElementById('rmore').innerHTML = list.length > R.shown ? '<button class="more" id="rmoreb">再顯示 40 棟（還有 ' + p.n0(list.length - R.shown) + ' 棟）</button>' : '';
     var mb = document.getElementById('rmoreb'); if (mb) mb.onclick = function () { R.shown += 40; drawBList(fid, arr); };
@@ -210,9 +214,10 @@
     var p = P(), B = R.bt, mask = R.idx.meta.excl;
     p.showDataTimes(R.idx.meta, latestDate([b]), '本門牌', false);
     var rows = b.r.filter(function (r) { return !(B.excl && (r[8] & mask)); });
-    var vals = rows.map(function (r) { return r[3]; }).filter(function (v) { return v != null; });
+    var vals = rows.map(function (r) { return r[3]; }).filter(function (v) { return v != null && v > 0; });
+    var counts = p.unitCounts(b.r, 3, 8, mask, B.excl, true);
     var h = '<a class="back" href="#r-' + fid + '">← 回' + p.esc(f.d.n) + '</a><div class="phead"><h1>' + p.esc(b.a) + '</h1><div class="muted small">' + p.esc(f.c.n + f.d.n) + ' · ' + p.esc(b.ty) + (b.by ? ' · ' + (b.by + 1911) + ' 年完工（屋齡約 ' + (new Date().getFullYear() - 1911 - b.by) + ' 年）' : '') + '</div><button class="cmpbtn" id="rcmpthis" aria-pressed="' + selected(fid, b.id) + '">' + (selected(fid, b.id) ? '已加入比較' : '＋加入比較') + '</button></div>';
-    h += '<div class="tiles"><div class="tile"><div class="k">單價中位數</div><div class="v">' + p.n1(p.median(vals)) + ' <small>萬/坪</small></div></div><div class="tile"><div class="k">計入筆數／全部</div><div class="v">' + p.n0(rows.length) + ' <small>／ ' + p.n0(b.r.length) + '</small></div></div></div>';
+    h += '<div class="tiles"><div class="tile"><div class="k">單價中位數</div><div class="v">' + p.n1(p.median(vals)) + ' <small>萬/坪</small></div></div><div class="tile"><div class="k">單價計入／全部</div><div class="v">' + p.n0(counts.included) + ' <small>／ ' + p.n0(b.r.length) + '</small></div></div></div><p class="note sample-counts">單價統計：' + p.unitCountText(counts, FN) + '</p>';
     h += verdict(f, b, arr);
     h += '<div class="row"><label class="switch"><input id="bx" type="checkbox"' + (B.excl ? ' checked' : '') + '>排除特殊交易</label></div>';
     h += '<div class="tabs" role="tablist">' + [['trend', '走勢'], ['list', '成交明細'], ['pair', '轉手價差（' + (b.p.length + b.q.length) + '）'], ['about', '說明']].map(function (t) { return '<button class="tab" role="tab" data-t="' + t[0] + '" aria-selected="' + (B.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><div id="bp"></div>';
@@ -226,23 +231,23 @@
   var peerCache = {};
   function peerMed(fid, arr, ty) {
     var k = fid + '|' + ty; if (peerCache[k]) return peerCache[k];
-    var v = [], nb = 0, mask = R.idx.meta.excl;
-    arr.forEach(function (b) { if (b.ty !== ty) return; var g = false; b.r.forEach(function (r) { if (r[3] != null && !(r[8] & mask)) { v.push(r[3]); g = true; } }); if (g) nb++; });
-    return (peerCache[k] = { med: P().median(v), n: v.length, nb: nb });
+    var v = [], all = [], nb = 0, mask = R.idx.meta.excl;
+    arr.forEach(function (b) { if (b.ty !== ty) return; var g = false; b.r.forEach(function (r) { all.push(r); if (r[3] != null && r[3] > 0 && !(r[8] & mask)) { v.push(r[3]); g = true; } }); if (g) nb++; });
+    return (peerCache[k] = { med: P().median(v), n: v.length, nb: nb, sc: P().unitCounts(all, 3, 8, mask, true, true) });
   }
   function verdict(f, b, arr) {
-    var p = P(), prices = b.r.filter(function (r) { return r[3] != null && !(r[8] & R.idx.meta.excl); }).map(function (r) { return r[3]; });
+    var p = P(), prices = b.r.filter(function (r) { return r[3] != null && r[3] > 0 && !(r[8] & R.idx.meta.excl); }).map(function (r) { return r[3]; });
     var n = prices.length, me = p.median(prices), condition = '一句話比較固定排除特殊交易，僅計有單價的成交；同區同型態資料包含本門牌，不隨頁面開關變更。';
     var pe = peerMed(f.d.f, arr, b.ty), out;
-    if (me == null) return '<div class="verdict">本門牌符合條件的成交 0 筆；同區同型態共 ' + pe.nb + ' 個門牌、' + pe.n + ' 筆，無法比較。<br><span class="muted small">' + condition + '</span></div>';
+    if (me == null) return '<div class="verdict">本門牌符合條件的成交 0 筆；同區同型態共 ' + pe.nb + ' 個門牌、' + pe.n + ' 筆，無法比較。<br><span class="muted small">' + condition + ' 本門牌：' + p.unitCountText(p.unitCounts(b.r, 3, 8, R.idx.meta.excl, true, true), FN) + ' 同區同型態：' + p.unitCountText(pe.sc, FN) + '</span></div>';
     if (pe.n < 30) out = '本門牌 ' + n + ' 筆；同區同型態（' + p.esc(b.ty) + '）共 ' + pe.nb + ' 個門牌、' + pe.n + ' 筆，不足 30 筆，無法比較。';
     else { var d = (me / pe.med - 1) * 100; out = '本門牌 ' + n + ' 筆，中位單價 <b class="num">' + p.n1(me) + '</b> 萬/坪；' + p.esc(f.d.n) + '同型態（' + p.esc(b.ty) + '）共 ' + pe.nb + ' 個門牌、' + p.n0(pe.n) + ' 筆，中位數 ' + p.n1(pe.med) + ' 萬/坪，' + (Math.abs(d) < 3 ? '兩者差不多' : (d > 0 ? '本門牌<b>高 ' : '本門牌<b>低 ') + Math.abs(d).toFixed(0) + '%</b>') + '。'; }
     var warn = n < 3 ? '這棟只有 ' + n + ' 筆有效成交，只能參考。' : (n < 8 ? '這棟有效成交 ' + n + ' 筆，樣本偏少。' : '');
-    return '<div class="verdict"><b>一句話：</b>' + out + (warn ? '<br><span class="warnline">' + warn + '</span>' : '') + '<br><span class="muted small">' + condition + ' 單價差也可能來自屋齡、樓層、坪數與屋況，不一定代表貴或便宜。</span></div>';
+    return '<div class="verdict"><b>一句話：</b>' + out + (warn ? '<br><span class="warnline">' + warn + '</span>' : '') + '<br><span class="muted small">' + condition + ' 本門牌：' + p.unitCountText(p.unitCounts(b.r, 3, 8, R.idx.meta.excl, true, true), FN) + ' 同區同型態：' + p.unitCountText(pe.sc, FN) + ' 單價差也可能來自屋齡、樓層、坪數與屋況，不一定代表貴或便宜。</span></div>';
   }
   function tTrend(el, b, rows) {
     var p = P(), ms = R.idx.meta.months, g = {}, pts = [], counts = ms.map(function () { return 0; });
-    rows.forEach(function (r) { if (r[3] == null) return; var m = Math.floor(r[0] / 100), i = ms.indexOf(m); if (i < 0) return; (g[i] = g[i] || []).push(r[3]); });
+    rows.forEach(function (r) { if (r[3] == null || r[3] <= 0) return; var m = Math.floor(r[0] / 100), i = ms.indexOf(m); if (i < 0) return; (g[i] = g[i] || []).push(r[3]); });
     Object.keys(g).forEach(function (k) { var a = g[k]; counts[k] = a.length; pts.push({ i: +k, med: p.median(a), n: a.length, q1: p.quant(a, .25), q3: p.quant(a, .75) }); });
     pts.sort(function (x, y) { return x.i - y.i; });
     if (!pts.length) { el.innerHTML = '<p class="note">這個條件下沒有可畫的資料。</p>'; return; }
@@ -251,7 +256,8 @@
     el.innerHTML = h;
     var byI = {}; pts.forEach(function (x) { byI[x.i] = x; });
     p.bindPick(document.getElementById('cb'), ms.length, 40, 10, Math.max(300, p.$app.clientWidth || 340), function (i) {
-      var x = byI[i]; document.getElementById('ro').innerHTML = '<b>' + p.ml(ms[i]) + '</b>　' + (x ? '中位 <b class="num">' + p.n1(x.med) + '</b> 萬/坪　<span class="num">' + x.n + '</span> 筆' + (x.n < 2 ? '（只有 1 筆）' : '') : '這個月沒有成交。');
+      var x = byI[i], monthly = b.r.filter(function (r) { return Math.floor(r[0] / 100) === ms[i]; });
+      document.getElementById('ro').innerHTML = '<b>' + p.ml(ms[i]) + '</b>　' + (x ? '中位 <b class="num">' + p.n1(x.med) + '</b> 萬/坪　<span class="num">' + x.n + '</span> 筆' + (x.n < 2 ? '（只有 1 筆）' : '') : '這個月沒有可計入單價的成交。') + '<br>單價：' + p.unitCountText(p.unitCounts(monthly, 3, 8, R.idx.meta.excl, R.bt.excl, true), FN);
     });
   }
   function tList(el, b, rows, redraw) {

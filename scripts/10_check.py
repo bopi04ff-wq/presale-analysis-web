@@ -21,7 +21,7 @@ for county in res["counties"]:
             entries = json.load(fh)
         districts = {d["f"] for d in county["d"]}
         valid = (isinstance(entries, list) and len(entries) == sum(d["b"] for d in county["d"])
-                 and all(isinstance(row, list) and len(row) == 7 and row[0] in districts for row in entries)
+                 and all(isinstance(row, list) and len(row) == 8 and row[0] in districts and isinstance(row[7], dict) for row in entries)
                  and len({(row[0], row[1]) for row in entries}) == len(entries))
     except (OSError, ValueError, TypeError, IndexError):
         valid = False

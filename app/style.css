@@ -43,6 +43,7 @@ select{padding:8px 10px;border:1px solid var(--line);border-radius:6px;backgroun
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
 .count-line{margin:12px 0 4px;font-size:13px;color:var(--muted)}
+.sample-counts{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 /* 建案卡 */
 .list{display:flex;flex-direction:column;border-top:1px solid var(--line)}
 .card{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:13px 2px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit;position:relative}
