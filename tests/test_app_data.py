@@ -53,6 +53,7 @@ class AppDataTests(unittest.TestCase):
                     identity = tuple(row[16])
                     self.assertNotIn(identity, transaction_ids)
                     transaction_ids.add(identity)
+                self.assertTrue(all(row[11] == "" for row in project["rows"]), "預售備註原文不得發布")
                 completed = [row[0] for row in project["rows"] if not row[10] & 16]
                 self.assertEqual(latest[key], max(completed) if completed else None)
                 self.assert_summary(summaries[key], project["rows"], 5, 10, index["meta"]["mask"])
@@ -83,6 +84,7 @@ class AppDataTests(unittest.TestCase):
                         identity = tuple(row[13])
                         self.assertNotIn(identity, transaction_ids)
                         transaction_ids.add(identity)
+                    self.assertTrue(all(row[9] == "" for row in building["r"]), "中古備註原文不得發布")
                     dates.extend(row[0] for row in building["r"])
                     self.assert_summary(building["sc"], building["r"], 3, 8, index["meta"]["excl"], True)
                     district_rows.extend(row for row in building["r"] if row[0] // 100 in index["meta"]["months"])

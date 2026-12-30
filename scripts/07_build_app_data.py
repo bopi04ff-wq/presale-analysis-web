@@ -24,9 +24,10 @@ for (cc, cn, d, name), rs in P.items():
         u = f(r["單價元平方公尺"]); up = round(u * PING / 1e4, 1) if u and u > 0 else None
         net = round(((f(r["建物移轉總面積平方公尺"]) or 0) - (f(r["車位移轉總面積平方公尺"]) or 0)) / PING, 1)
         fv = floor_of(r["移轉層次"]); dong, hu = split_unit(r["棟及號"], fv)
+        # 備註可能含個人資料；保留由原文計算的旗標，不發布原文。
         out_rows.append([greg(r["交易年月日"]), fv, dong, hu, round(tp / 1e4, 1), up, net,
                          "%s/%s/%s" % (r["建物現況格局-房"], r["建物現況格局-廳"], r["建物現況格局-衛"]), round(pp / 1e4), r["車位類別"], fl,
-                         r["備註"][:50], r["棟及號"], r["建物型態"], completion_year(r["建築完成年月"]), r["交易標的"], [r["season"], r["county_code"], r["編號"]]])
+                         "", r["棟及號"], r["建物型態"], completion_year(r["建築完成年月"]), r["交易標的"], [r["season"], r["county_code"], r["編號"]]])
         if fl & 16: cancel += 1
         if not (fl & EXCLUDE_MASK): clean.append((greg(r["交易年月日"]) // 100, up))
     med = round(st.median(u for _, u in clean), 1) if clean else None
