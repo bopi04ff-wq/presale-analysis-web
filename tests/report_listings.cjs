@@ -1,0 +1,11 @@
+﻿const assert=require('node:assert/strict'),fs=require('node:fs');
+assert(fs.existsSync('app/report-listings.js'),'listing parser must exist');
+const l=require('../app/report-listings.js');
+const a=l.parse('路段\t樓層\t坪數\t開價\t格局\t來源\t查閱日\t說明\n合成路\t2/5\t30\t1800\t3房\t手動來源\t2027-01-01\t待核對');
+assert.equal(a.rows.length,1);assert.deepEqual(a.errors,[]);assert.equal(a.rows[0].unit,60);
+assert.equal(l.parse('合成路|||||||').rows[0].unit,null);
+assert.equal(l.parse('合成路|2|負數|1800||||').errors.length,1);
+assert.equal(l.parse('合成路|2|30|-1||||').errors.length,1);
+assert.equal(l.parse('合成路|2|30|1000|||2027-02-30|').errors.length,1);
+assert.equal(l.parse(' ').rows.length,0);
+console.log('Manual listing parsing, invalid inputs and missing values PASS');

@@ -54,6 +54,29 @@
     <label>格局<input name="layout" maxlength="20" placeholder="如 3房2廳1衛"></label>
     <label>總表路街名<input name="road" maxlength="20" placeholder="如 立農街"></label>
     <label class="wide">物件照片（可多張）<input id="photos" type="file" accept="image/*" multiple></label>
+    <p class="hint wide">可選瀏覽器能解碼的圖片（含 JPEG、PNG、WebP、GIF、SVG），最多 20 張，每張 20 MB。照片僅保留本頁工作階段，會縮至最長邊 1920px；重新整理後需重選。</p>
+    <p id="photos-status" class="wide hint" role="status"></p>
+    <div id="photo-details" class="wide"></div>
+    <label class="wide">屋況與照片說明<textarea name="condition" maxlength="1200" rows="4" placeholder="請填你已確認的屋況；尚未確認的漏水、增建等請標待確認。"></textarea></label>
+    <fieldset class="wide">
+      <legend>第 03 章：周邊在售（選填）</legend>
+      <p class="hint wide">自行整理後從試算表貼上；每行一個物件，依序 8 欄：路段、樓層、坪數、開價（萬）、格局、來源、查閱日、說明。用 Tab 或 | 分隔。不明留空；查閱日用 YYYY-MM-DD。最多 60 筆。</p>
+      <label class="wide">貼上在售比較<textarea name="listings" maxlength="30000" rows="5" placeholder="合成路 | 2/5 | 30 | 1800 | 3房2廳 | 自行查閱來源 | 2027-01-01 | 屋況待確認"></textarea></label>
+      <p id="listings-status" class="wide hint" role="status"></p>
+      <p class="hint wide">這裡不會讀取貼入的網址。開價不是成交價，不列入出價樣本；沒有貼入就省略整章。</p>
+    </fieldset>
+    <fieldset class="wide" id="rent-editor">
+      <legend>租金與收租試算（選填）</legend>
+      <label class="check wide"><input name="rentEnabled" type="checkbox">加入租金章</label>
+      <p class="hint wide">讀取本機政府租賃資料，只比同路街（含段）。整戶、獨立套房及分租各自呈現；費用、面積與租期仍需核對。以下金額是你設定的情境，不是估價。</p>
+      <label>試算出租型態<select name="rentType"><option>整戶</option><option>獨立套房</option><option>分租套房</option><option>分租雅房</option><option>分層出租</option></select></label>
+      <label>總投入（萬）<input name="rentCost" type="number" min="0.01" step="0.01"></label>
+      <label>其他投入情境 2（萬）<input name="rentCost2" type="number" min="0.01" step="0.01"></label>
+      <label>其他投入情境 3（萬）<input name="rentCost3" type="number" min="0.01" step="0.01"></label>
+      <label>假設月租（元）<input name="rentMonthly" type="number" min="1" step="1"></label>
+      <button id="rent-reload" type="button">重載租賃資料</button>
+      <p class="hint wide">總投入請自行納入購屋、裝修與其他一次性費用。毛投報未扣空置、稅費、管理、修繕與利息。</p>
+    </fieldset>
     <fieldset class="wide">
       <legend>建議出價（需納入至少 3 筆成交）</legend>
       <p id="eligibility" class="hint wide"></p>
@@ -64,7 +87,8 @@
       <label class="check wide"><input name="confirm" type="checkbox">我確認這個區間，要放進報告</label>
     </fieldset>
   </form>
-  <div class="actions"><button id="print" type="button">下載 PDF（列印 → 另存為 PDF）</button><button id="reload" type="button">重載成交資料</button><span id="status" role="status"></span></div>
+  <div class="actions"><button id="print" type="button">下載 PDF（列印 → 另存為 PDF）</button><button id="pptx" type="button">下載可編輯 PowerPoint</button><button id="reload" type="button">重載成交資料</button><span id="status" role="status"></span></div>
+  <p class="hint">PowerPoint 的文字、數字及表格格線可編輯；照片與地圖為圖片。與 PDF 使用同一份當下報告內容，字型依開啟電腦而異。<a href="vendor/NOTICE.txt">免費套件與授權</a></p>
   <p class="hint">請用電腦版 Chrome 或 Edge：紙張選預設、邊界「無」、勾「背景圖形」。</p>
   <p class="hint">iPhone 可嘗試 Safari 分享 → 列印 → 放大預覽 → 分享 → 儲存到「檔案」。實體 iPhone 存檔尚未驗證；若紙張或背景不同，請用電腦版另存。</p>
 </main>
@@ -74,6 +98,10 @@
 <script src="report-search.js"></script>
 <script src="report-geo.js"></script>
 <script src="report-map.js"></script>
+<script src="report-rent.js"></script>
+<script src="report-listings.js"></script>
+<script src="vendor/pptxgen.bundle.js"></script>
+<script src="report-pptx.js"></script>
 <script src="report.js"></script>
 </body>
 </html>

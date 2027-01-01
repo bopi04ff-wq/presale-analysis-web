@@ -22,7 +22,7 @@ class AppDataTests(unittest.TestCase):
         index = read(DATA / 'r/index.json')
         self.assertEqual({c['c'] for c in index['counties']}, set('abcdefghijkmnopqtuvwxz'))
         self.assertTrue(all(c['d'] for c in index['counties']))
-        self.assertLess(sum(p.stat().st_size for p in DATA.parent.rglob('*') if p.is_file()), 250_000_000)
+        self.assertLess(sum(p.stat().st_size for p in DATA.parent.rglob('*') if p.is_file()), 300_000_000)
 
     def assert_summary(self, summary, rows, price_index, flag_index, mask, positive_only=False):
         missing = lambda row: row[price_index] is None or (positive_only and row[price_index] <= 0)

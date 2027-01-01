@@ -35,7 +35,9 @@ jobs:
         run: python -X utf8 scripts/07_build_app_data.py
       - name: 產生全台中古屋行政區分檔
         run: python -X utf8 scripts/09_build_resale_app_data.py
-      - name: 檢查全台覆蓋、筆數及部署容量（小於 250 MB）
+      - name: 從既有 ZIP 產生住宅租賃分檔（不另下載）
+        run: python -X utf8 scripts/12_build_report_rent.py
+      - name: 檢查全台覆蓋、筆數及部署容量（小於 300 MB）
         run: python -X utf8 scripts/10_check.py
       - name: 檢查資料結構及固定代碼
         run: python -X utf8 -m unittest discover -s tests

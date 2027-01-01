@@ -55,10 +55,18 @@ async function run() {
       await page.locator('.page').first().waitFor();
       assert.match(await page.locator('#picked').innerText(),/預售.*1.*未納入/);
       await page.waitForFunction(()=>document.querySelectorAll('.table-page tbody tr').length===29);
-      assert.deepEqual(await page.locator('.table-page tbody').evaluateAll(es=>es.map(e=>e.rows.length)),[8,7,7,7]);
+      assert.deepEqual(await page.locator('.table-page tbody').evaluateAll(es=>es.map(e=>e.rows.length)),[6,6,6,6,5]);
       assert.match(await page.locator('.table-page thead').first().innerText(),/樓層/);
       assert.match(await page.locator('.table-page thead').first().innerText(),/圖號/);
       assert.equal(await page.locator('.comp').count(),8);
+      rows=building.r.map(r=>{const x=r.slice();x[11]='大樓';return x;});
+      await page.evaluate(()=>{const notes=JSON.parse(localStorage.getItem('ps_case_notes_v1'));Object.values(notes).forEach(n=>{if(n&&n.snapshot&&n.snapshot.transaction)n.snapshot.transaction.buildingType='住宅大樓(11層含以上有電梯)';});localStorage.setItem('ps_case_notes_v1',JSON.stringify(notes));});
+      await page.locator('#reload').click();
+      await page.waitForFunction(()=>document.querySelectorAll('.table-page tbody tr').length===29,{},{timeout:4000});
+      rows=building.r;
+      await page.evaluate(()=>{const notes=JSON.parse(localStorage.getItem('ps_case_notes_v1'));Object.values(notes).forEach(n=>{if(n&&n.snapshot&&n.snapshot.transaction)n.snapshot.transaction.buildingType='公寓(5樓含以下無電梯)';});localStorage.setItem('ps_case_notes_v1',JSON.stringify(notes));});
+      await page.locator('#reload').click();
+      await page.waitForFunction(()=>document.querySelectorAll('.table-page tbody tr').length===29);
       assert.match(await page.locator('.comp').first().innerText(),/同街/);
       assert.match(await page.locator('.comp').first().innerText(),/同樓層/);
       assert.match(await page.locator('.comp').first().innerText(),/屋齡相近/);
@@ -102,7 +110,7 @@ async function run() {
         await page.reload();
         await page.waitForFunction(n=>document.querySelectorAll('.table-page tbody tr').length===n,count);
         const sizes=await page.locator('.table-page tbody').evaluateAll(es=>es.map(e=>e.rows.length));
-        assert(sizes.every(n=>n>=3 && n<=9),String(sizes));
+        assert(sizes.every(n=>n>=3 && n<=7),String(sizes));
       }
       rows=building.r;
       failData=true;

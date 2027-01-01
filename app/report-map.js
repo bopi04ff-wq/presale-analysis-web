@@ -49,16 +49,32 @@
       return page('02 成交與出價建議','成交位置','<h2>成交行情分布'+(i?'｜續 '+(i+1):'')+'</h2><p class="sub">本頁 '+part.length+' 個門牌，'+known+' 個已定位；同門牌共用圖號。金色為已納入成交，青綠色為本案。</p><div class="geo-layout">'+mapHTML(markers,1396,470,null,true)+'</div><p class="geo-note">圖號對照第 05 章總表；＊ 表示位置未查得、未繪於地圖。'+(part.filter(gr=>!location(gr.key)).length?'未定位圖號：'+part.filter(gr=>!location(gr.key)).map(gr=>gr.id).join('、')+'。':'')+'點位來源為本地開放門牌比對或使用者指定；不代表精確戶別。</p>','distribution-page');});
   }
   function sourceFor(id){return data && data.sources.find(s=>s.id===id);}
-  function nearest(category){
+  function rentalPages(page,rows){
+    if(!rows.length)return [];
+    var chunks=[];for(var i=0;i<rows.length;i+=5)chunks.push(rows.slice(i,i+5));
+    var county=(window.ReportSearch.normal(subject).match(/^(.+?[縣市])/)||[])[1]||'',district=(window.ReportSearch.normal(subject).slice(county.length).match(/^(.+?[區鄉鎮市])/)||[])[1]||'';
+    return chunks.map(function(part,i){var markers=[subjectMarker()],known=0;
+      var list=part.map(function(r,j){var a=full(r[1],county,district),p=location(a);if(p){known++;markers.push({point:p.point,label:String(j+1),title:r[1]});}return '<div><b>'+(j+1)+' '+esc(r[1])+'</b><span>'+esc(r[2])+'｜'+(r[3]==null?'月租未查得':Number(r[3]).toLocaleString()+' 元／月')+'</span><small>'+(p?esc(p.source):'位置未查得，未繪點；請核對門牌位置。')+'</small></div>';}).join('');
+      return page('租 租金與收租試算','位置參考','<h2>同街租約位置'+(i?'｜續 '+(i+1):'')+'</h2><p class="sub">'+known+'／'+part.length+' 筆租約已定位；未定位不猜巷道位置。整戶與分租仍須分開判讀。</p><div class="rent-location'+(enabled&&(known||location(subject))?'':' no-map')+'">'+(enabled&&(known||location(subject))?'<div>'+mapHTML(markers,820,420)+'</div>':'')+'<div class="rent-addresses">'+list+'</div></div><p class="geo-note">租約使用既有本地點位；無資料時只列原始地址，請自行核對。底圖標示不能代替戶別確認。</p>','rent-map-page');
+    });
+  }
+  function nearest(category,limit){
     if(!data)return [];
     var p=location(subject),local=window.ReportSearch.normal(subject),rows=data.places.filter(r=>r.category===category);
-    var known=p?rows.filter(r=>r.point).map(r=>({row:r,distance:g.distance(p.point,r.point)})).filter(x=>x.distance!==null && x.distance<=3000).sort((a,b)=>a.distance-b.distance).slice(0,1):[];
-    var missing=rows.filter(r=>!r.point && r.county && r.district && local.indexOf(window.ReportSearch.normal(r.county+r.district))===0).slice(0,1);
-    return known.concat(missing.map(r=>({row:r,distance:null}))).slice(0,1);
+    var known=p?rows.filter(r=>r.point).map(r=>({row:r,distance:g.distance(p.point,r.point)})).filter(x=>x.distance!==null && x.distance<=3000).sort((a,b)=>a.distance-b.distance).slice(0,limit):[];
+    var districtRows=rows.filter(r=>r.county && r.district && local.indexOf(window.ReportSearch.normal(r.county+r.district))===0 && (!p || !r.point));
+    return known.concat(districtRows.filter(r=>!known.some(x=>x.row===r)).map(r=>({row:r,distance:null}))).slice(0,limit);
   }
-  function lifePages(page){return [categories.slice(0,4),categories.slice(4)].map(function(cats,index){var markers=[subjectMarker()],no=0;
-    var cards=cats.map(function(cat){var rows=nearest(cat[0]);return '<section class="life-card"><h3>'+cat[1]+'</h3>'+ (rows.length?rows.map(function(x){var r=x.row,s=sourceFor(r.source),id=String(++no);if(r.point)markers.push({point:r.point,label:id,title:r.name});return '<div class="life-place"><b>'+id+' '+esc(r.name)+'</b><span>'+(x.distance===null?'距離未查得（設施座標未查得，僅列同行政區）':'直線距離約 '+Math.round(x.distance/10)*10+' 公尺')+'</span><small>'+esc(r.address || '地址未查得')+'</small><small>'+esc(s.name)+'｜'+esc(r.date || s.date)+'</small></div>';}).join(''):'<p>'+(dataError?'資料載入失敗，未完成查詢':!data?'資料載入中…':!location(subject)?'未查得（請先指定本案位置）':'未查得（本快照、3 公里範圍內未查得可定位設施）')+'</p>')+'</section>';}).join('');
-    return page('04 生活圈與環境','直線距離參考','<h2>'+(index?'車站、公園與市場':'學校、醫療與郵政')+'</h2><p class="sub">有座標：3 公里內各類最多 1 筆；無座標：僅列同行政區最多 1 筆，不代表鄰近。學校不代表學區。</p><div class="life-layout"><div>'+mapHTML(markers,820,465)+'</div><div class="life-cards">'+cards+'</div></div><p class="geo-note">直線距離不是步行距離，未計道路、入口、地形與通行條件。未查得不代表沒有設施。未調查噪音、嫌惡設施或災害風險，不能據此認定環境安全。</p>','life-page');});}
+  function missingFacility(category){
+    if(dataError)return '生活資料載入失敗；請回上方重載後再產生報告。';
+    if(!data)return '生活資料載入中…';
+    var local=window.ReportSearch.normal(subject),rows=data.places.filter(r=>r.category===category),covered=rows.some(r=>r.county && r.district && local.startsWith(window.ReportSearch.normal(r.county+r.district)));
+    if(!covered)return '本資料未收錄此行政區名錄。請查看地圖，或向主管機關確認；不代表附近沒有。';
+    return location(subject)?'本資料在 3 公里內未查得可定位紀錄。請查看地圖並核對現況，不代表附近沒有。':'本案尚未定位，無法比較距離；請指定位置或查看同行政區名錄。';
+  }
+  function lifePages(page){return [categories.slice(0,4),categories.slice(4)].map(function(cats,index){var markers=[subjectMarker()],no=0,showMap=enabled&&!!location(subject),limit=showMap?1:2;
+    var cards=cats.map(function(cat){var rows=nearest(cat[0],limit);return '<section class="life-card"><h3>'+cat[1]+'</h3>'+ (rows.length?rows.map(function(x){var r=x.row,s=sourceFor(r.source)||{name:'來源未查得',date:'日期未查得'},id=String(++no);if(r.point && location(subject))markers.push({point:r.point,label:id,title:r.name});return '<div class="life-place"><b>'+id+' '+esc(r.name)+'</b><span>'+(x.distance===null?(!location(subject)?'本案尚未定位，僅列同行政區名錄':'設施未定位，僅列同行政區名錄')+'；距離未查得':'直線距離約 '+Math.round(x.distance/10)*10+' 公尺')+'</span><small>'+esc(r.address || '地址未查得')+'</small><small>'+esc(s.name)+'｜'+esc(r.date || s.date)+'</small></div>';}).join(''):'<p>'+missingFacility(cat[0])+'</p>')+'</section>';}).join('');
+    return page('04 生活圈與環境','生活設施參考','<h2>'+(index?'車站、公園與市場':'學校、醫療與郵政')+'</h2><p class="sub">有座標：3 公里內每類最多 '+limit+' 筆；無法算距離：同行政區名錄，不代表鄰近。學校不代表學區。</p><div class="life-layout'+(showMap?'':' no-map')+'">'+(showMap?'<div>'+mapHTML(markers,820,465)+'</div>':'')+'<div class="life-cards">'+cards+'</div></div><p class="geo-note">'+(showMap?'':'看屋前請核對實際路線、入口與營業狀況；需要地圖時，在上方指定本案位置並開啟底圖。<br>')+'直線距離不是步行距離。未查得不代表沒有設施；未調查噪音、嫌惡設施或災害風險，不能據此認定環境安全。</p>','life-page');});}
   function sourcesPage(page){var list=data?data.sources:[];return page('04 生活圈與環境','資料範圍與來源','<h2>生活資料的範圍與日期</h2><p class="sub">政府資料開放授權條款第 1 版｜取用／檢查 2027-01-01。資料日期不等於目前仍營業；請向主管機關確認。</p><div class="geo-sources">'+list.map(s=>'<div><b><a href="'+esc(s.page)+'" target="_blank" rel="noopener noreferrer">'+esc(s.name)+'</a></b><span>'+esc(s.coverage)+'｜'+esc(s.date)+'</span></div>').join('')+'</div><p class="geo-note">門牌：新竹市民政處門牌坐標（2026-06-23 詮釋資料），人工點位僅供參考；其他位置由使用者指定。<br>底圖：國土測繪中心 EMAP，線上圖磚依當次取用，不預載或大量下載。地圖可關閉；清單仍可閱讀。學校與市場原始快照無座標。</p>','geo-sources-page');}
   function renderEditor(){
     var p=selected();el('geo-status').textContent=p?'位置：'+p.source+'｜'+p.point.map(n=>n.toFixed(6)).join(', ')+'｜'+p.date:'位置未查得，請定位或在地圖上點選。';
@@ -94,5 +110,5 @@
   }
   async function loadData(){dataError=false;try{data=await window.ReportSearch.get('report-data/places.json');}catch(e){dataError=true;data=null;}el('geo-data-status').textContent=dataError?'生活資料載入失敗，請重試。':'生活資料：學校／醫療／藥局／公園限臺北市；郵局／市場為全國名錄；車站僅既有捷運快照。';callback();}
   async function readyToPrint(){var imgs=Array.from(document.querySelectorAll('#deck .map-tile'));await Promise.all(imgs.map(i=>i.complete?Promise.resolve():new Promise(r=>{var t=setTimeout(r,8000);var done=function(){clearTimeout(t);r();};i.addEventListener('load',done,{once:true});i.addEventListener('error',done,{once:true});})));hydrate(document.getElementById('deck'));}
-  window.ReportMap={init:init,update:update,subjectHTML:subjectHTML,distributionPages:distributionPages,lifePages:lifePages,sourcesPage:sourcesPage,mapNumber:mapNumber,hydrate:hydrate,readyToPrint:readyToPrint};
+  window.ReportMap={init:init,update:update,subjectHTML:subjectHTML,distributionPages:distributionPages,lifePages:lifePages,sourcesPage:sourcesPage,mapNumber:mapNumber,hydrate:hydrate,readyToPrint:readyToPrint,rentalPages:rentalPages,isLoading:function(){return !data&&!dataError;}};
 })();

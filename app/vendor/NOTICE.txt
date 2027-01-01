@@ -1,0 +1,8 @@
+Browser-bundled libraries (no runtime CDN):
+PptxGenJS 4.0.1 - MIT - https://github.com/gitbrent/PptxGenJS
+Source: npm package pptxgenjs@4.0.1, dist/pptxgen.bundle.js
+SHA-256: 4fb9eac5cfefb213e2d8743c2b7151025f31bfb3f834c73c12062916daa0f3f8
+JSZip 3.10.1 - MIT option - https://github.com/Stuk/jszip
+Included in PptxGenJS browser bundle. Full license texts are adjacent.
+The Node-only image-size dependency is not included in this browser bundle.
+Development tests use jszip@3.10.1. No remote script or font is loaded.
