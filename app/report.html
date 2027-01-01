@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>產生行情分析書｜實價行情簿</title>
+<link rel="stylesheet" href="report.css">
+</head>
+<body>
+<main class="editor">
+  <p><a href="index.html#r">← 回實價行情簿</a></p>
+  <h1>產生行情分析書</h1>
+  <p class="hint">照片和本案資料只留在這台裝置的瀏覽器，不會上傳。相近成交請先在中古屋門牌頁的「成交明細」按「納入」。</p>
+  <div id="picked" role="status"></div>
+  <form id="form">
+    <label>案名<input name="title" required maxlength="30"></label>
+    <label class="wide">完整門牌<input name="address" required maxlength="60" placeholder="縣市、行政區、路街、巷弄、號、樓"></label>
+    <label>開價（萬）<input name="ask" type="number" min="1" step="0.01" required></label>
+    <label>權狀坪數<input name="area" type="number" min="0.01" step="0.01" required></label>
+    <label>車位坪數（含在權狀內）<input name="parkArea" type="number" min="0" step="0.01"></label>
+    <label>車位價（萬）<input name="parkPrice" type="number" min="0" step="0.01"></label>
+    <p class="hint wide">無車位請將車位坪數、車位價都填 0；不明請留空，不會推算本案單價。</p>
+    <label>所在樓層<input name="floor" maxlength="6"></label>
+    <label>總樓層<input name="floors" maxlength="6"></label>
+    <label>土地持分（坪）<input name="land" type="number" min="0" step="0.01"></label>
+    <label>屋齡（年）<input name="age" type="number" min="0" step="0.5"></label>
+    <label>格局<input name="layout" maxlength="20" placeholder="如 3房2廳1衛"></label>
+    <label>總表路街名<input name="road" maxlength="20" placeholder="如 立農街"></label>
+    <label class="wide">物件照片（可多張）<input id="photos" type="file" accept="image/*" multiple></label>
+    <fieldset class="wide">
+      <legend>建議出價（需納入至少 3 筆成交）</legend>
+      <p id="eligibility" class="hint wide"></p>
+      <label class="wide">主要成交依據<select name="primary"><option value="">尚未指定</option></select></label>
+      <label>每坪下限（萬）<input name="low" type="number" min="0.1" max="999" step="0.1"></label>
+      <label>每坪上限（萬）<input name="high" type="number" min="0.1" max="999" step="0.1"></label>
+      <label class="wide">判斷說明<input name="reason" maxlength="80" placeholder="例：以同棟成交為基準，同街二樓屋齡較新作上緣"></label>
+      <label class="check wide"><input name="confirm" type="checkbox">我確認這個區間，要放進報告</label>
+    </fieldset>
+  </form>
+  <div class="actions"><button id="print" type="button">下載 PDF（列印 → 另存為 PDF）</button><button id="reload" type="button">重載成交資料</button><span id="status" role="status"></span></div>
+  <p class="hint">請用電腦版 Chrome 或 Edge：紙張選預設、邊界「無」、勾「背景圖形」。</p>
+  <p class="hint">iPhone 可嘗試 Safari 分享 → 列印 → 放大預覽 → 分享 → 儲存到「檔案」。實體 iPhone 存檔尚未驗證；若紙張或背景不同，請用電腦版另存。</p>
+</main>
+<div id="deck"></div>
+<script src="report.js"></script>
+</body>
+</html>

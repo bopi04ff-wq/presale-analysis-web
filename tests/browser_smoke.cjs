@@ -142,6 +142,11 @@ async function run() {
         assert.equal(await page.locator('[data-t="' + tab + '"]').getAttribute('aria-selected'), 'true');
         assert.notEqual((await page.locator('#bp').innerText()).trim(), '');
         if (tab === 'list') {
+          assert.equal(await page.locator('[data-report-entry]').getAttribute('href'), 'report.html');
+          const reportPage = await context.newPage();
+          await reportPage.goto(new URL(await page.locator('[data-report-entry]').getAttribute('href'), page.url()).href);
+          await reportPage.locator('#form [name=address]').waitFor();
+          await reportPage.close();
           const table = page.locator('.transaction-table');
           assert((await table.innerText()).includes('成交時屋齡'));
           assert((await table.innerText()).includes('1,200 萬') && (await table.innerText()).includes('有車位，金額待確認'));
