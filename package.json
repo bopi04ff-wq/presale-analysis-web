@@ -2,8 +2,8 @@
   "name": "presale-analysis-web",
   "private": true,
   "scripts": {
-    "test:browser": "node tests/browser_smoke.cjs && node tests/report_browser.cjs && node tests/report_address.cjs && node tests/report_search_browser.cjs && node tests/report_geo.cjs && node tests/report_map_browser.cjs && node tests/report_rent.cjs && node tests/report_extensions_browser.cjs && node tests/report_listings.cjs && node tests/report_pptx.cjs && node tests/report_life_browser.cjs",
-    "test:report": "node tests/report_browser.cjs && node tests/report_address.cjs && node tests/report_search_browser.cjs && node tests/report_geo.cjs && node tests/report_map_browser.cjs && node tests/report_rent.cjs && node tests/report_extensions_browser.cjs && node tests/report_listings.cjs && node tests/report_pptx.cjs && node tests/report_life_browser.cjs"
+    "test:browser": "node tests/browser_smoke.cjs && node tests/report_browser.cjs && node tests/report_address.cjs && node tests/report_search_browser.cjs && node tests/report_geo.cjs && node tests/report_map_browser.cjs && node tests/report_rent.cjs && node tests/report_extensions_browser.cjs && node tests/report_listings.cjs && node tests/report_pptx.cjs && node tests/report_life_browser.cjs && node tests/report_corrections.cjs",
+    "test:report": "node tests/report_browser.cjs && node tests/report_address.cjs && node tests/report_search_browser.cjs && node tests/report_geo.cjs && node tests/report_map_browser.cjs && node tests/report_rent.cjs && node tests/report_extensions_browser.cjs && node tests/report_listings.cjs && node tests/report_pptx.cjs && node tests/report_life_browser.cjs && node tests/report_corrections.cjs"
   },
   "devDependencies": {
     "jszip": "3.10.1",

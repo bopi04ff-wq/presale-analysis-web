@@ -20,7 +20,7 @@
   }
   var api={parse:parse};if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
   function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
-  function num(v){return v==null?'未查得':v.toLocaleString('en-US',{maximumFractionDigits:2});}
+  function num(v){return v==null?'':v.toLocaleString('en-US',{maximumFractionDigits:2});}
   api.pages=function(page,text){
     var parsed=parse(text),input=document.querySelector('[name=listings]');input.setCustomValidity(parsed.errors.join(' '));
     document.getElementById('listings-status').textContent=parsed.errors.length?parsed.errors.join(' '):parsed.rows.length?'已讀取 '+parsed.rows.length+' 筆手動在售；請確認來源與查閱日。':'未貼入在售資料，第 03 章會自動省略。';
@@ -33,7 +33,7 @@
       group.push(r);height+=rowHeight;
     });if(group.length)groups.push(group);
     for(var i=0;i<groups.length;i++){var rows=groups[i];
-      pages.push(page('03 周邊在售物件','手動刊登比較','<h2>周邊在售比較'+(i?'｜續 '+(i+1):'')+'</h2><p class="sub">使用者手動提供；開價不是成交價。未查證在售狀態、未自動去除同戶重複刊登。</p><table class="listing-table"><colgroup><col style="width:225px"><col style="width:90px"><col style="width:90px"><col style="width:130px"><col style="width:125px"><col style="width:120px"><col></colgroup><thead><tr><th>公開路段／物件</th><th>樓層</th><th>建坪</th><th>開價（萬）</th><th>開價／坪</th><th>格局</th><th>來源、日期與說明</th></tr></thead><tbody>'+rows.map(r=>'<tr>'+[r.address,r.floor||'未查得',num(r.area),num(r.ask),num(r.unit),r.layout||'未查得'].map(v=>'<td>'+esc(v)+'</td>').join('')+'<td><small>'+esc(r.source||'來源未提供')+'<br>'+esc(r.date||'查閱日未提供')+'</small>'+(r.note?'<br>'+esc(r.note):'')+'</td></tr>').join('')+'</tbody></table><p class="table-key">開價單價＝刊登總價 ÷ 刊登建坪，未扣車位；不能與扣車位成交單價直接比較。不以在售開價計入第 02 章出價樣本。</p>','listing-page'));
+      pages.push(page('03 周邊在售物件','手動刊登比較','<h2>周邊在售比較'+(i?'｜續 '+(i+1):'')+'</h2><p class="sub">使用者手動提供；開價不是成交價。未查證在售狀態、未自動去除同戶重複刊登。</p><table class="listing-table"><colgroup><col style="width:225px"><col style="width:90px"><col style="width:90px"><col style="width:130px"><col style="width:125px"><col style="width:120px"><col></colgroup><thead><tr><th>公開路段／物件</th><th>樓層</th><th>建坪</th><th>開價（萬）</th><th>開價／坪</th><th>格局</th><th>來源、日期與說明</th></tr></thead><tbody>'+rows.map(r=>'<tr>'+[r.address,r.floor||'',num(r.area),num(r.ask),num(r.unit),r.layout||''].map(v=>'<td>'+esc(v)+'</td>').join('')+'<td><small>'+[r.source,r.date].filter(Boolean).map(esc).join('<br>')+'</small>'+(r.note?'<br>'+esc(r.note):'')+'</td></tr>').join('')+'</tbody></table><p class="table-key">開價單價＝刊登總價 ÷ 刊登建坪，未扣車位；不能與扣車位成交單價直接比較。不以在售開價計入第 02 章出價樣本。</p>','listing-page'));
     }
     return pages;
   };

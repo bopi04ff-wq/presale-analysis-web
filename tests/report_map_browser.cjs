@@ -23,8 +23,8 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   await page.waitForFunction(()=>document.querySelector('.subject-page .map-state').textContent.includes('失敗'));
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.locator('[name=address]').fill('臺北市合成區合成路20號');
-  assert.match(await page.locator('.subject-page .report-map').innerText(),/未查得/);
-  assert.doesNotMatch(await page.locator('.life-page').first().innerText(),/直線距離約 [\d,]+ 公尺/);
+  assert.equal(await page.locator('.subject-page .report-map').count(),0);
+  assert.doesNotMatch(await page.locator('#deck').innerText(),/直線距離約 [\d,]+ 公尺/);
   await page.locator('#geo-set').click();
   await page.locator('#geo-canvas').click({position:{x:140,y:120}});
   assert.match(await page.locator('#geo-status').innerText(),/使用者/);
@@ -44,7 +44,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   await page.waitForFunction(()=>document.querySelector('#geo-status').textContent.includes('本地比對完成 1'));
   assert.match(await page.locator('.subject-page').innerText(),/合成開放門牌/);
   await page.locator('#geo-clear').click();await page.locator('#geo-auto').click();await page.locator('[name=address]').fill('新竹市東區合成路99號');
-  await page.waitForTimeout(300);assert.match(await page.locator('.subject-page .report-map').innerText(),/未查得/);
+  await page.waitForTimeout(300);assert.equal(await page.locator('.subject-page .report-map').count(),0);
   // Unparseable or range addresses still support explicitly chosen manual points.
   await page.locator('[name=address]').fill('臺北市合成區合成路1～3號');await page.locator('#geo-set').click();
   assert.match(await page.locator('.subject-page').innerText(),/使用者指定/);
@@ -71,6 +71,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
  assert.equal(await page.locator('.life-cards img').count(),0);assert.match(await page.locator('.life-cards').first().innerText(),/<img/);
  await page.evaluate(()=>window.ReportMap.readyToPrint());assert.equal(await page.locator('#deck .map-state:visible').count(),0);
  const hiddenNumbers=await page.locator('.distribution-page .report-map').evaluateAll(boxes=>boxes.flatMap(box=>{const north=box.querySelector('.map-north').getBoundingClientRect();return [...box.querySelectorAll('svg text')].filter(t=>{const r=t.getBoundingClientRect();return r.left<north.right && r.right>north.left && r.top<north.bottom && r.bottom>north.top;}).map(t=>t.textContent);}));assert.deepEqual(hiddenNumbers,[],'north indicator must not obscure a map number');
+ await page.locator('[name=rentEnabled]').check();assert.match(await page.locator('.distribution-page .geo-note').first().innerText(),/第 06 章/);await page.locator('[name=rentEnabled]').uncheck();assert.match(await page.locator('.distribution-page .geo-note').first().innerText(),/第 05 章/);
  const toc=await page.locator('.toc>div').evaluateAll(es=>es.map(e=>({chapter:e.querySelector('em').textContent,page:Number(e.querySelector('strong').textContent)})));
  for(const c of toc)assert.match(await page.locator('.page').nth(c.page-1).innerText(),new RegExp(c.chapter));
  await context.close();console.log('PASS distribution: 23 house numbers, duplicate grouping, 2 pages, table references, TOC, safe text and loaded tiles');

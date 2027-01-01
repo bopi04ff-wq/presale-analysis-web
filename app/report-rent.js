@@ -27,18 +27,25 @@
   function pages(page){
     if(!enabled())return [];
     var type=val('rentType'),sample=rows.filter(r=>r[2]===type && pos(r[3]) && !r[7].includes('特殊關係')),amounts=sample.map(r=>r[3]).sort((a,b)=>a-b);
-    var cost=val('rentCost'),rent=val('rentMonthly'),rates=[3,4,5,6,7],tag='租 租金與收租試算',out=[];
+    var cost=val('rentCost'),rent=val('rentMonthly'),rates=[3,4,5,6,7],tag='05 租金與收租試算',out=[];
     function make(title,sub,body){return page(tag,'租約與情境','<h2>'+title+'</h2><p class="sub">'+esc(sub)+'</p>'+body+'<div class="note rent-note"><b>計算口徑</b><span>'+note+'</span></div>','rent-page');}
-    var range=amounts.length?num(amounts[0])+'～'+num(amounts.at(-1))+' 元／月':'未查得';
-    out.push(make(esc(type)+'收租，先看 5% 的租金門檻','試算基礎為自行輸入的總投入；不自動將開價當作成交價。','<div class="rent-hero"><div><span>5% 毛投報所需月租</span><b>'+num(requiredRent(cost,5))+'</b><span>元／月｜投入 '+num(pos(cost)?cost:null)+' 萬元</span></div><div><span>同路街 '+esc(type)+' 租約範圍</span><strong>'+range+'</strong><p>'+sample.length+' 筆有月租且非特殊關係租約；未控制樓層、面積、設備與租期。</p><p>'+esc(message)+'</p></div></div><div class="rent-rates">'+rates.map(r=>'<div><span>'+r+'%</span><b>'+num(requiredRent(cost,r))+' 元／月</b></div>').join('')+'</div>'));
+    function cell(v){return v==null?'':esc(v);}
+    function money(v){return v==null?'':num(v);}
+    var reference='<div><span>同路街 '+esc(type)+' 租約範圍</span>'+(amounts.length?'<strong>'+num(amounts[0])+'～'+num(amounts.at(-1))+' 元／月</strong><p>'+sample.length+' 筆有月租且非特殊關係租約；未控制樓層、面積、設備與租期。</p>':'')+'<p>'+esc(message)+'</p></div>';
+    var threshold=pos(cost)?'<div><span>5% 毛投報所需月租</span><b>'+num(Math.ceil(requiredRent(cost,5)))+'</b><span>元／月｜投入 '+num(cost)+' 萬元</span></div>':'';
+    out.push(make(esc(type)+(pos(cost)?'收租，先看 5% 的租金門檻':'租金參考'),'試算基礎為自行輸入的總投入；不自動將開價當作成交價。','<div class="rent-hero'+(threshold?'':' single')+'">'+threshold+reference+'</div>'+(threshold?'<div class="rent-rates">'+rates.map(r=>'<div><span>'+r+'%</span><b>'+num(Math.ceil(requiredRent(cost,r)))+' 元／月</b></div>').join('')+'</div><p class="table-key">月租門檻無條件進位至整數元。</p>':'<p class="geo-note">填寫總投入後才列租金門檻及成本試算。</p>')));
     var types=['整戶','獨立套房','分租套房','分租雅房','分層出租','型態未查得'];
-    types.forEach(function(t){var selected=rows.filter(r=>r[2]===t);for(var i=0;i<selected.length;i+=7){var group=selected.slice(i,i+7);out.push(page(tag,'資料比較','<h2>'+esc(t)+'租約'+(i?'｜續 '+(Math.floor(i/7)+1):'')+'</h2><p class="sub">整戶與各類房間分開列示，不把房間租金當作整戶租金。月租依原登錄範圍，含車位不扣價。</p><table><colgroup><col style="width:140px"><col style="width:425px"><col style="width:120px"><col style="width:140px"><col style="width:110px"><col></colgroup><thead><tr><th>訂約日</th><th>地址</th><th>樓層</th><th>月租（元）</th><th>坪數</th><th>條件提示</th></tr></thead><tbody>'+group.map(r=>'<tr>'+[r[0],r[1],r[5]||'未查得',num(r[3]),num(r[4]),r[2]+'｜'+(r[7].join('、')||'費用包含情形未查得')].map(s=>'<td>'+esc(s)+'</td>').join('')+'</tr>').join('')+'</tbody></table><p class="table-key">坪數依租賃登錄總面積，可能含車位及共用空間；不是室內實坪。資料產製 '+esc(meta&&meta.built||'未查得')+'。</p>','rent-table-page'));}});
-    if(!rows.length)out.push(page(tag,'資料比較','<h2>租約比較</h2><p class="empty-table">'+esc(message)+'</p><p class="geo-note">未查得不代表沒有出租。請確認路街與資料期間，不推估租金。</p>','rent-table-page'));
+    var ordered=rows.slice().sort((a,b)=>types.indexOf(a[2])-types.indexOf(b[2])),count=Math.ceil(ordered.length/7),size=count?Math.floor(ordered.length/count):0,extra=count?ordered.length%count:0,at=0;
+    for(var i=0;i<count;i++){
+      var group=ordered.slice(at,at+size+(i<extra?1:0));at+=group.length;
+      out.push(page(tag,'資料比較','<h2>同街租約比較'+(i?'｜續 '+(i+1):'')+'</h2><p class="sub">各出租型態合併排版、逐筆標示；整戶與房間租金須分開判讀，不混合計算。月租含車位不扣價。</p><table><colgroup><col style="width:130px"><col style="width:360px"><col style="width:110px"><col style="width:100px"><col style="width:135px"><col style="width:95px"><col></colgroup><thead><tr><th>訂約日</th><th>地址</th><th>出租型態</th><th>樓層</th><th>月租（元）</th><th>坪數</th><th>條件提示</th></tr></thead><tbody>'+group.map(r=>'<tr>'+[r[0],r[1],r[2]==='型態未查得'?'':r[2],r[5],money(r[3]),money(r[4]),r[7].join('、')].map(v=>'<td>'+cell(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table><p class="table-key">坪數依租賃登錄總面積，可能含車位及共用空間；不是室內實坪。空白欄位為未提供；型態不明不可視為整戶。'+(meta&&meta.built?'資料產製 '+esc(meta.built)+'。':'')+'</p>','rent-table-page'));
+    }
     out=out.concat(root.ReportMap.rentalPages(page,rows));
-    var costs=[cost,val('rentCost2'),val('rentCost3')],rentLevels=Array.from(new Set(amounts.length?[amounts[0],amounts[Math.floor((amounts.length-1)/2)],amounts.at(-1)]:[]));
-    out.push(make('不同租金與成本，毛投報率差多少？',type+'：取同路街月租最低／中位／最高值；樣本可能條件不同，僅為算式情境。','<table class="rent-matrix"><thead><tr><th>月租（元）</th>'+costs.map(c=>'<th>投入 '+num(pos(c)?c:null)+' 萬元</th>').join('')+'</tr></thead><tbody>'+(rentLevels.length?rentLevels.map(r=>'<tr><td>'+num(r)+'</td>'+costs.map(c=>'<td>'+num(yieldRate(r,c))+(yieldRate(r,c)==null?'':'%')+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="4">沒有可用租約月租，不補造試算情境。</td></tr>')+'</tbody></table>'));
-    out.push(make('依月租情境反推投入上限',type+'；月租 '+num(pos(rent)?rent:null)+' 元由使用者輸入，不視為本案可實現租金。','<table class="rent-matrix"><thead><tr><th>目標毛投報</th><th>總投入上限（萬元）</th><th>與輸入總投入的差額（萬元）</th></tr></thead><tbody>'+rates.map(r=>{var cap=investmentLimit(rent,r);return '<tr><td>'+r+'%</td><td>'+num(cap)+'</td><td>'+(cap!=null && pos(cost)?(cap>=Number(cost)?'餘額 ':'超出 ')+num(Math.abs(cap-Number(cost))):'未查得')+'</td></tr>';}).join('')+'</tbody></table>'));
-    out.forEach(function(p){p.source='資料來源：內政部實價登錄租賃｜政府資料開放授權條款第 1 版｜產製 '+(meta&&meta.built||'未查得')+'｜住宅租約最近八季發布，非全部市場';});
+    var costs=[cost,val('rentCost2'),val('rentCost3')].filter(pos),median=amounts.length?(amounts[Math.floor((amounts.length-1)/2)]+amounts[Math.ceil((amounts.length-1)/2)])/2:null;
+    var rentLevels=Array.from(new Set(amounts.length?[amounts[0],median,amounts.at(-1)]:[]));
+    if(costs.length && rentLevels.length)out.push(make('不同租金與成本，毛投報率差多少？',type+'：取同路街月租最低／中位／最高值；樣本可能條件不同，僅為算式情境。','<table class="rent-matrix"><thead><tr><th>月租（元）</th>'+costs.map(c=>'<th>投入 '+num(c)+' 萬元</th>').join('')+'</tr></thead><tbody>'+rentLevels.map(r=>'<tr><td>'+num(r)+'</td>'+costs.map(c=>'<td>'+num(yieldRate(r,c))+'%</td>').join('')+'</tr>').join('')+'</tbody></table>'));
+    if(pos(rent))out.push(make('依月租情境反推投入上限',type+'；月租 '+num(rent)+' 元由使用者輸入，不視為本案可實現租金。','<table class="rent-matrix"><thead><tr><th>目標毛投報</th><th>總投入上限（萬元）</th>'+(pos(cost)?'<th>與輸入總投入的差額（萬元）</th>':'')+'</tr></thead><tbody>'+rates.map(r=>{var cap=investmentLimit(rent,r);return '<tr><td>'+r+'%</td><td>'+num(cap)+'</td>'+(pos(cost)?'<td>'+(cap>=Number(cost)?'餘額 ':'超出 ')+num(Math.abs(cap-Number(cost)))+'</td>':'')+'</tr>';}).join('')+'</tbody></table>'));
+    out.forEach(function(p){p.source='資料來源：內政部實價登錄租賃｜政府資料開放授權條款第 1 版'+(meta&&meta.built?'｜產製 '+meta.built:'')+'｜住宅租約最近八季發布，非全部市場';});
     return out;
   }
   api.init=function(f,cb){form=f;changed=cb;document.getElementById('rent-reload').onclick=function(){state='idle';search.clearCache();update();};};

@@ -25,6 +25,7 @@
       <legend>本案位置、成交分布與生活圈</legend>
       <p class="hint wide">門牌與座標不送第三方地理編碼。開啟底圖後，國土測繪中心會收到視野圖磚請求（可推知瀏覽區域），不含門牌文字。定位資料只存此瀏覽器；關閉底圖仍可列出生活設施。</p>
       <button id="geo-enable" class="wide" type="button">開啟地圖與定位</button>
+      <p class="hint wide">定位不到時：按「開啟地圖與定位」→ 選「本案位置」→ 移動、放大地圖並點選實際建物。未指定位置的空白地圖不會印出；成交位置也可選擇圖號後點選。</p>
       <label class="wide">要指定的位置<select id="geo-target"><option value="">本案位置</option></select></label>
       <button id="geo-auto" type="button">用本機開放門牌定位</button>
       <button id="geo-clear" type="button">清除此位置</button>
@@ -80,6 +81,10 @@
     <fieldset class="wide">
       <legend>建議出價（需納入至少 3 筆成交）</legend>
       <p id="eligibility" class="hint wide"></p>
+      <p id="price-reference" class="hint wide" aria-live="polite"></p>
+      <p id="sample-warning" class="hint wide" role="status"></p>
+      <p class="hint wide">成交統計只供參考，不自動填入出價。請自行填寫上下限並確認；至少 3 筆相近成交才可確認。</p>
+      <p id="range-warning" class="hint wide" role="status" aria-live="polite"></p>
       <label class="wide">主要成交依據<select name="primary"><option value="">尚未指定</option></select></label>
       <label>每坪下限（萬）<input name="low" type="number" min="0.1" max="999" step="0.1"></label>
       <label>每坪上限（萬）<input name="high" type="number" min="0.1" max="999" step="0.1"></label>

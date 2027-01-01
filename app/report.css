@@ -27,3 +27,11 @@ textarea{font:inherit;padding:10px;border:1px solid #aeb3ae;border-radius:4px;mi
 .life-layout.no-map{display:block;margin-top:22px}.life-layout.no-map .life-cards{display:grid;grid-template-columns:1fr 1fr;gap:18px 30px;max-height:none}.no-map .life-card{min-height:180px;background:#f0f2ed;padding:14px 18px;border-top:3px solid #8b927f}.no-map .life-card h3{font-size:24px;margin-bottom:8px}.no-map .life-card p{font-size:19px;line-height:1.7}.no-map .life-place{margin:9px 0}.no-map .life-place b{font-size:18px}.no-map .life-place span{font-size:15px}.no-map .life-place small{font-size:13px}.no-map+.geo-note{margin-top:18px}
 
 .no-map .life-card{padding:12px 16px;min-height:170px}.no-map .life-card h3{font-size:21px;margin-bottom:6px}.no-map .life-place{margin:6px 0;line-height:1.25}.no-map .life-place b{font-size:17px}.no-map .life-place span{font-size:14px}.no-map .life-place small{font-size:12px}.rent-location.no-map{display:block}.rent-location.no-map .rent-addresses{display:grid;grid-template-columns:1fr 1fr;gap:18px 30px}.rent-location.no-map .rent-addresses>div{padding:18px;background:#f0f2ed;min-height:125px}.rent-map-page .geo-note{font-size:14px}
+
+/* Review corrections: no empty map panels; keep reference statistics distinct from user bids. */
+.subject-main.no-map{grid-template-columns:1fr}
+.rent-hero.single{grid-template-columns:1fr}
+.range{padding:20px 23px}.range-value{margin:16px 0 12px}.range p{font-size:16px;line-height:1.5;margin-top:12px}.range .price-stats{font-size:16px;margin:8px 0 14px}.basis{font-size:21px;padding-top:12px}
+#sample-warning,#range-warning{color:#85451c;font-weight:700}
+
+.subject-main{height:350px}

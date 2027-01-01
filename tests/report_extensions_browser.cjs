@@ -16,10 +16,10 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
  await page.locator('[name=rentEnabled]').check();await page.waitForFunction(()=>window.ReportRent.status()==='ready');
  await page.locator('[name=rentCost]').fill('1980');await page.locator('[name=rentCost2]').fill('2100');await page.locator('[name=rentCost3]').fill('2300');await page.locator('[name=rentMonthly]').fill('35100');
  assert.match(await page.locator('.rent-hero').innerText(),/82,500/);assert.match(await page.locator('.rent-hero').innerText(),/25,000～35,000/);
- assert.equal(await page.locator('.rent-table-page tbody tr').count(),4);assert.match(await page.locator('.rent-page').last().innerText(),/842.4/);
+ assert.equal(await page.locator('.rent-table-page tbody tr').count(),4);assert.equal(await page.locator('.rent-table-page').count(),1);assert.equal(await page.locator('.rent-map-page').count(),0);assert.match(await page.locator('.rent-page').last().innerText(),/842.4/);
  assert.match(await page.locator('.rent-page').first().innerText(),/未扣空置.*稅費.*利息/);
  await page.locator('[name=rentType]').selectOption('分租套房');assert.match(await page.locator('.rent-hero').innerText(),/9,000～9,000/);assert.doesNotMatch(await page.locator('.rent-hero').innerText(),/25,000～35,000/);
- await page.locator('[name=rentCost]').fill('');assert.match(await page.locator('.rent-hero').innerText(),/未查得/);
+ await page.locator('[name=rentCost]').fill('');assert.equal(await page.locator('.rent-rates').count(),0);assert.doesNotMatch(await page.locator('.rent-hero').innerText(),/未查得/);
  await page.locator('[name=rentCost]').fill('1980');await page.emulateMedia({media:'print'});
  const overflow=await page.locator('.page').evaluateAll(ps=>ps.flatMap((p,i)=>{const foot=p.querySelector('.foot').getBoundingClientRect();return [...p.querySelectorAll('.rent-hero,.rent-rates,.rent-matrix,.rent-note,.rent-addresses,.toc,.toc-note')].filter(e=>e.getBoundingClientRect().bottom>foot.top-8 || e.scrollWidth>e.clientWidth+1).map(e=>[i,e.className]);}));assert.deepEqual(overflow,[]);
  if(process.env.REPORT_EXT_EVIDENCE_DIR){const out=path.resolve(process.env.REPORT_EXT_EVIDENCE_DIR);assert(!out.startsWith(path.resolve(__dirname,'..')+path.sep));fs.mkdirSync(out,{recursive:true});await page.pdf({path:path.join(out,'rental-'+width+'.pdf'),printBackground:true,preferCSSPageSize:true});await page.locator('.rent-page').first().screenshot({path:path.join(out,'rental-'+width+'.png')});}
