@@ -8,7 +8,9 @@ from summary_counts import unit_summary
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "app", "data", "r"); shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
 con = sqlite3.connect(os.path.join(ROOT, "data", "presale.db")); con.row_factory = sqlite3.Row
-allrows = load_resale(con)
+date_quality = {}
+allrows = load_resale(con, date_quality)
+print("resale date quality", date_quality)
 rows = [r for r in allrows if not (r["_fl"] & FL["預售屋分件"]) and not (r["_fl"] & FL["僅車位"])]   # 預售屋首次登記不是中古交易，不放進行情
 TYPE = {"住宅大樓(11層含以上有電梯)": "大樓", "華廈(10層含以下有電梯)": "華廈", "公寓(5樓含以下無電梯)": "公寓", "透天厝": "透天", "套房(1房1廳1衛)": "套房"}
 # 圖表月份依資料自動決定：最後一個有 100 筆以上的月份往前共 32 個月
@@ -89,6 +91,7 @@ for (cc, cn, d), blds in sorted(D.items(), key=lambda kv: (kv[0][0], -sum(len(b[
                     "sc": unit_summary(district_rows, 3, 8, EXCL, positive_only=True)})
 index["counties"] = list(cmap.values())
 index["meta"]["rows"] = tot_rows
+index["meta"]["date_quality"] = date_quality
 for cc, entries in search.items():
     # 舊版網址保留，避免已開啟舊版頁面的使用者遇到欄位格式不相容。
     with open(os.path.join(OUT, "search-" + cc + ".json"), "w", encoding="utf-8") as fh:

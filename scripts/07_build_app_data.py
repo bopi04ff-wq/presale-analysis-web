@@ -3,13 +3,18 @@ import sqlite3, json, os, hashlib, statistics as st, collections, datetime, re
 import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
 from summary_counts import unit_summary
+from transaction_dates import valid_sale_rows, transaction_date
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "app", "data"); os.makedirs(OUT, exist_ok=True)
 con = sqlite3.connect(os.path.join(ROOT, "data", "presale.db")); con.row_factory = sqlite3.Row
-rows = [dict(r) for r in con.execute("select * from presale")]
+rows, date_quality = valid_sale_rows(dict(r) for r in con.execute("select * from presale"))
+print("presale date quality", date_quality)
 stations = json.load(open(os.path.join(ROOT, "data", "mrt_stations.json"), encoding="utf-8"))
 mrt_d = {(r["縣市"], r["區"]) for r in stations if r.get("區")}
-def greg(d): return (int(d[:3]) + 1911) * 10000 + int(d[3:5]) * 100 + int(d[5:7])
+def greg(d):
+    day, reason = transaction_date(d)
+    if reason: raise ValueError("Unvalidated sale date: " + reason)
+    return day.year * 10000 + day.month * 100 + day.day
 def completion_year(value):
     return int(value[:3]) if len(value) >= 6 and value[:3].isdigit() else (int(value[:2]) if len(value) == 5 and value[:2].isdigit() else None)
 P = collections.defaultdict(list)
@@ -51,7 +56,7 @@ for cc, ps in shards.items():
 counties = collections.Counter((p["c"], p["cn"]) for p in index)
 meta = {"built": datetime.date.today().isoformat(), "months": months, "date_min": min(p["lo"] for p in index), "date_max": max(p["hi"] for p in index), "date_latest": max(p["latest"] for p in index if p["latest"] is not None), "total": len(rows), "projects": len(index),
         "counties": [{"c": c, "n": n, "k": k} for (c, n), k in sorted(counties.items(), key=lambda kv: -kv[1])],
-        "flags": FLAG, "mask": EXCLUDE_MASK, "mrt_districts": len(mrt_d)}
+        "flags": FLAG, "mask": EXCLUDE_MASK, "mrt_districts": len(mrt_d), "date_quality": date_quality}
 with open(os.path.join(OUT, "index.json"), "w", encoding="utf-8") as fh:
     fh.write(json.dumps({"meta": meta, "projects": index}, ensure_ascii=False, separators=(",", ":")))
 tot = sum(os.path.getsize(os.path.join(OUT, x)) for x in os.listdir(OUT))

@@ -1,5 +1,6 @@
 # 中古屋（成屋買賣）共用：日期、地址正規化、特殊交易旗標、戶鍵
 import re, datetime
+from transaction_dates import valid_sale_rows, transaction_date
 TR = str.maketrans("０１２３４５６７８９－　", "0123456789- ")
 PING = 3.305785
 RESID = {"住宅大樓(11層含以上有電梯)", "華廈(10層含以下有電梯)", "公寓(5樓含以下無電梯)", "透天厝", "套房(1房1廳1衛)"}
@@ -40,12 +41,13 @@ def flags(r):
     u = f(r["單價元平方公尺"])
     if not (u and u > 0): v |= 32768
     return v
-def load_resale(con):
+def load_resale(con, date_quality=None):
     out = []
-    for r in con.execute("select rowid rid,* from resale"):
-        r = dict(r)
+    rows, quality = valid_sale_rows(dict(r) for r in con.execute("select rowid rid,* from resale"))
+    if date_quality is not None: date_quality.update(quality)
+    for r in rows:
         if r["建物型態"] not in RESID or not r["交易標的"].startswith("房地"): continue
-        d = pdate(r["交易年月日"]); bk, rest = bkey(r["土地位置建物門牌"])
+        d, _ = transaction_date(r["交易年月日"]); bk, rest = bkey(r["土地位置建物門牌"])
         if not d or not bk: continue
         tp, pp = f(r["總價元"]) or 0, f(r["車位總價元"]) or 0
         net = round(((f(r["建物移轉總面積平方公尺"]) or 0) - (f(r["車位移轉總面積平方公尺"]) or 0)) / PING, 1)
