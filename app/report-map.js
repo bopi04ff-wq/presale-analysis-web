@@ -80,8 +80,8 @@
     return page('04 生活圈與環境','生活設施參考','<h2>'+cats.map(cat=>cat[1]).join('、')+'</h2><p class="sub">有座標：3 公里內每類最多 '+limit+' 筆；無法算距離：同行政區名錄，不代表鄰近。學校不代表學區。</p><div class="life-layout'+(showMap?'':' no-map')+'">'+(showMap?'<div>'+mapHTML(markers,820,465)+'</div>':'')+'<div class="life-cards">'+cards+'</div></div><p class="geo-note">'+(showMap?'':'看屋前請核對實際路線、入口與營業狀況；需要地圖時，在上方指定本案位置並開啟底圖。<br>')+'直線距離不是步行距離。未查得不代表沒有設施；未調查噪音、嫌惡設施或災害風險，不能據此認定環境安全。</p>','life-page');});}
   function sourcesPage(page){var all=data?data.sources:[],groups=[];for(var i=0;i<all.length;i+=6)groups.push(all.slice(i,i+6));if(!groups.length)groups.push([]);return groups.map(function(list){var missing=categories.filter(cat=>!nearest(cat[0],1).length).map(cat=>cat[1]);return page('04 生活圈與環境','資料範圍與來源','<h2>生活資料的範圍與日期</h2><p class="sub">政府資料開放授權條款第 1 版｜取用／檢查 2027-01-01。資料日期不等於目前仍營業；請向主管機關確認。</p><div class="geo-sources">'+list.map(s=>'<div><b><a href="'+esc(s.page)+'" target="_blank" rel="noopener noreferrer">'+esc(s.name)+'</a></b><span>'+esc(s.coverage)+'｜'+esc(s.date)+'</span></div>').join('')+'</div>'+(missing.length?'<p class="geo-note">未列類別：'+missing.join('、')+'。'+(dataError?'生活資料載入失敗，請回編輯畫面重載。':!data?'生活資料載入中。':'本次資料未涵蓋此行政區，或無範圍內可定位紀錄；不代表附近沒有設施。')+'</p>':'')+'<p class="geo-note">門牌：桃園市、臺南市及新竹市政府開放門牌快照，人工點位僅供參考；其他位置由使用者指定。<br>底圖：國土測繪中心 EMAP，線上圖磚依當次取用，不預載或大量下載。地圖可關閉；清單仍可閱讀。無座標的學校與設施僅列同行政區名錄。</p>','geo-sources-page');});}
   function renderEditor(){
-    var p=selected();el('geo-status').textContent=p?'位置：'+p.source+'｜'+p.point.map(n=>n.toFixed(6)).join(', ')+'｜'+p.date:'位置未查得：按「開啟地圖與定位」，選擇要指定的位置，再在地圖點選建物；未定位的空白圖不會印出。';
-    if(!p && enabled){var view=g.areaView(target(),data && data.places);el('geo-status').textContent+=view?' 已移至'+view.district+'的概略視野（依本機公開設施推算，並非本案位置），請點選建物。':' 此行政區尚無本機視野資料，請移動地圖或輸入座標。';}
+    var p=selected();el('geo-status').textContent=p?'位置：'+p.source+'｜'+p.point.map(n=>n.toFixed(6)).join(', ')+'｜'+p.date:'位置未查得。';
+    if(!p && enabled){var view=g.areaView(target(),data && data.places);el('geo-status').textContent+=view?' 概略視野，並非本案。':' 尚無概略視野。';}
     el('geo-controls').hidden=!enabled;
     if(!enabled)return;
     var canvas=el('geo-canvas'),w=Math.max(250,Math.floor(canvas.clientWidth || 700));
@@ -112,7 +112,7 @@
     el('geo-data-retry').onclick=loadData;
     window.addEventListener('resize',renderEditor);loadData();
   }
-  async function loadData(){dataError=false;try{data=await window.ReportSearch.get('report-data/places.json');}catch(e){dataError=true;data=null;}el('geo-data-status').textContent=dataError?'生活資料載入失敗，請重試。':'生活資料：臺北學校、醫療、藥局、公園；另含新北家庭醫學科／健保藥局名錄、嘉義市場座標，以及全國郵局／市場與既有捷運快照。';if(enabled){focusTarget();renderEditor();}callback();}
+  async function loadData(){dataError=false;try{data=await window.ReportSearch.get('report-data/places.json');}catch(e){dataError=true;data=null;}el('geo-data-status').textContent=dataError?'生活資料載入失敗，請重試。':'';if(enabled){focusTarget();renderEditor();}callback();}
   async function readyToPrint(){var imgs=Array.from(document.querySelectorAll('#deck .map-tile'));await Promise.all(imgs.map(i=>i.complete?Promise.resolve():new Promise(r=>{var t=setTimeout(r,8000);var done=function(){clearTimeout(t);r();};i.addEventListener('load',done,{once:true});i.addEventListener('error',done,{once:true});})));hydrate(document.getElementById('deck'));}
   window.ReportMap={init:init,update:update,subjectHTML:subjectHTML,distributionPages:distributionPages,lifePages:lifePages,sourcesPage:sourcesPage,mapNumber:mapNumber,hydrate:hydrate,readyToPrint:readyToPrint,rentalPages:rentalPages,isLoading:function(){return !data&&!dataError;}};
 })();

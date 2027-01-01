@@ -95,7 +95,7 @@
   function draw() {
     var app=window.PS.$app,cases=window.TransactionFilter.getCases(),caseKeys=Object.keys(cases);
     document.getElementById('tray').hidden=true; document.getElementById('dataTimes').hidden=true; document.getElementById('resaleNotice').hidden=true;
-    var h='<a class="back" href="#">← 回首頁</a><h1>收藏與備份</h1><p class="lede">資料只存此瀏覽器，清除瀏覽器資料可能遺失；可自行下載備份。匯入時同一筆保留目前版本；備份不含本案開價。</p><div class="row"><button type="button" id="backup-download">下載備份</button><label class="backup-import">匯入備份<input id="backup-file" type="file" accept="application/json,.json"></label></div><p class="note" id="backup-status" role="status"></p>';
+    var h='<a class="back" href="#">← 回首頁</a><h1>收藏與備份</h1><p class="lede">資料只存此瀏覽器，清除瀏覽器資料可能遺失；可自行下載備份。匯入時同一筆保留目前版本；備份不含本案開價。</p><div class="row"><button type="button" id="backup-download">下載備份</button><div class="backup-import"><button type="button" id="backup-import">匯入備份</button><input id="backup-file" type="file" accept="application/json,.json" aria-label="匯入備份" hidden></div></div><p class="note" id="backup-status" role="status"></p>';
     h+='<h2>建案收藏（'+data.projects.length+'）</h2><div class="saved-list">'+(data.projects.map(function(x,i){return '<div><a href="#p-'+x.id+'">'+esc(x.county+x.district+' '+x.name)+'</a> '+window.DataQuality.tag(window.DataQuality.hasMissing(x.county,x.district,x.name))+' <button data-project-remove="'+i+'">移除收藏</button></div>';}).join('') || '<p class="note">尚未收藏建案。</p>')+'</div>';
     h+='<h2>門牌收藏（'+data.buildings.length+'）</h2><div class="saved-list">'+(data.buildings.map(function(x,i){return '<div><a href="#r-'+x.districtCode+'-'+x.id+'">'+esc(x.county+x.district+' '+x.name)+'</a> '+window.DataQuality.tag(window.DataQuality.hasMissing(x.county,x.district,x.name))+' <button data-building-remove="'+i+'">移除收藏</button></div>';}).join('') || '<p class="note">尚未收藏門牌。</p>')+'</div>';
     h+='<h2>篩選收藏（'+data.filters.length+'）</h2><div class="saved-list">'+(data.filters.map(function(x,i){return '<div><button data-filter-open="'+i+'">套用篩選</button> '+esc(x.name)+' '+window.DataQuality.tag(window.DataQuality.hasMissing(x.name))+' <span class="small muted">'+esc(JSON.stringify(x.filters))+'</span> <button data-filter-remove="'+i+'">移除</button></div>';}).join('') || '<p class="note">尚未收藏篩選條件。</p>')+'</div>';
@@ -103,6 +103,7 @@
     app.innerHTML=h;
     var status=document.getElementById('backup-status'); try { status.textContent=sessionStorage.getItem('ps_backup_notice') || (storageError ? '瀏覽器儲存不可用，收藏可能無法保留。' : ''); sessionStorage.removeItem('ps_backup_notice'); } catch(e) {}
     document.getElementById('backup-download').onclick=downloadBackup;
+    document.getElementById('backup-import').onclick=function(){document.getElementById('backup-file').click();};
     document.getElementById('backup-file').onchange=async function(e){try{await importBackup(e.target.files[0]);}catch(error){status.textContent=error.message;} e.target.value='';};
     app.querySelectorAll('[data-project-remove]').forEach(function(b){b.onclick=function(){data.projects.splice(+b.dataset.projectRemove,1);persist();draw();};});
     app.querySelectorAll('[data-building-remove]').forEach(function(b){b.onclick=function(){data.buildings.splice(+b.dataset.buildingRemove,1);persist();draw();};});

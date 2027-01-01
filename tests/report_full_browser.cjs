@@ -14,7 +14,7 @@ async function check(width,id,how,fn){try{await fn();results.push({width,id,how,
 async function screen(page,name,width){await page.screenshot({path:path.join(out,name+'-'+width+'.png'),fullPage:true});await page.screenshot({path:path.join(out,name+'-viewport-'+width+'.png')});}
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch();try{
  const base='http://127.0.0.1:'+server.address().port;
- for(const width of [375,1440]){
+ for(const width of [375,1280]){
   const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));await context.route('https://**',r=>r.abort());
   const c=(id,how,fn)=>check(width,id,how,fn);
@@ -38,7 +38,7 @@ async function screen(page,name,width){await page.screenshot({path:path.join(out
     const col={from:0,to:0,areaMin:5,areaMax:5,floorMin:3,floorMax:3,ageMin:4,ageMax:4}[name];for(const row of values){const v=col===0?row[col]:Number(row[col].replace(/[^\d.-]/g,''));assert(!row[col].includes('不詳'));assert(name==='from'||name.endsWith('Min')?v>=(col===0?value:Number(value)):v<=(col===0?value:Number(value)));}
     await filters.locator('[data-reset-filters]').click();await filters.locator('summary').click();
    });
-   for(const name of ['type','layout','parking']){const options=await filters.locator('[name='+name+'] option').evaluateAll(es=>es.map(e=>e.value));for(const value of options)await c(kind+'-select-'+name+'-'+(options.indexOf(value)),'選取選單選項、套用、核對保留值與篩選結果',async()=>{await filters.locator('[name='+name+']').selectOption(value);await filters.locator('[type=submit]').click();assert.equal(await filters.locator('[name='+name+']').inputValue(),value);assert.match(await page.locator('.filter-count').innerText(),/逐筆篩選後/);if(!await filters.locator('details').evaluate(e=>e.open))await filters.locator('summary').click();});await filters.locator('[data-reset-filters]').click();await filters.locator('summary').click();}
+   for(const name of ['type','layout','parking']){const options=await filters.locator('[name='+name+'] option').evaluateAll(es=>es.map(e=>e.value));for(const value of options)await c(kind+'-select-'+name+'-'+(options.indexOf(value)),'選取選單選項、套用、核對保留值與篩選結果',async()=>{await filters.locator('[name='+name+']').selectOption(value);await filters.locator('[type=submit]').click();assert.equal(await filters.locator('[name='+name+']').inputValue(),value);assert.match(await page.locator('.filter-count').innerText(),/^[0-9]+ 筆$/);if(!await filters.locator('details').evaluate(e=>e.open))await filters.locator('summary').click();});await filters.locator('[data-reset-filters]').click();await filters.locator('summary').click();}
    await c(kind+'-invalid-filter','最小坪數大於最大值時阻止套用並顯示下一步',async()=>{await filters.locator('[name=areaMin]').fill('50');await filters.locator('[name=areaMax]').fill('20');await filters.locator('[type=submit]').click();assert.equal(await filters.locator('[name=areaMax]').evaluate(e=>e.validity.valid),false);await filters.locator('[data-reset-filters]').click();});
   }
   await page.goto(base+'/#r');await page.locator('#rglobalq').waitFor();await screen(page,'before-resale',width);

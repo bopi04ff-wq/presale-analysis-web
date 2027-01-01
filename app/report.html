@@ -2,9 +2,10 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>產生行情分析書｜實價行情簿</title>
 <link rel="stylesheet" href="report.css">
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <main class="editor">
@@ -17,8 +18,8 @@
     <label class="wide">完整門牌<input name="address" required maxlength="60" placeholder="縣市、行政區、路街、巷弄、號、樓"></label>
     <div id="lookup" class="wide">
       <button id="lookup-button" type="button">查詢門牌成交</button>
-      <p class="hint">只載入該行政區。按查詢或 Enter，自動依同門牌 → 同巷弄 → 同路街（含段）→ 同行政區列出；同門牌不代表同一戶。各層先顯示 30 筆，可繼續展開。</p>
-      <p id="lookup-status" role="status" aria-live="polite"></p>
+      <p class="hint">坪數不含車位；屋齡為成交時約數。總價含車位，單價不含車位。只載入該行政區。按查詢或 Enter，自動依同門牌 → 同巷弄 → 同路街（含段）→ 同行政區列出；同門牌不代表同一戶。各層先顯示 30 筆，可繼續展開。</p>
+      <div id="lookup-status" role="status" aria-live="polite"></div>
       <div id="lookup-results"></div>
     </div>
     <fieldset id="geo-editor" class="wide">
@@ -29,7 +30,7 @@
       <label class="wide">要指定的位置<select id="geo-target"><option value="">本案位置</option></select></label>
       <button id="geo-auto" type="button">用本機開放門牌定位</button>
       <button id="geo-clear" type="button">清除此位置</button>
-      <p class="hint wide">目前開放門牌快照：桃園市、臺南市、新竹市（人工點位，僅供參考）。其他縣市或比對不到請點選；＊ 圖號表示未定位。學校不代表學區。</p>
+      <p class="hint wide">生活資料：臺北學校、醫療、藥局、公園；另含新北家庭醫學科／健保藥局名錄、嘉義市場座標，以及全國郵局／市場與既有捷運快照。概略視野依本機公開設施推算，並非本案位置。目前開放門牌快照：桃園市、臺南市、新竹市（人工點位，僅供參考）。其他縣市或比對不到請點選；＊ 圖號表示未定位。學校不代表學區。</p>
       <div id="geo-controls" class="wide" hidden>
         <div id="geo-panels" class="geo-buttons"><button type="button" data-zoom="1" aria-label="放大地圖">＋</button><button type="button" data-zoom="-1" aria-label="縮小地圖">－</button><button type="button" data-pan="north">向北</button><button type="button" data-pan="south">向南</button><button type="button" data-pan="west">向西</button><button type="button" data-pan="east">向東</button></div>
         <p class="hint">用方向按鈕移動與縮放，再點地圖指定位置；鍵盤使用者可將位置移到中心後按「選取地圖中心」。</p>
@@ -79,11 +80,11 @@
       <p class="hint wide">總投入請自行納入購屋、裝修與其他一次性費用。毛投報未扣空置、稅費、管理、修繕與利息。</p>
     </fieldset>
     <fieldset class="wide">
-      <legend>建議出價（需納入至少 3 筆成交）</legend>
+      <legend>建議出價</legend>
       <p id="eligibility" class="hint wide"></p>
-      <p id="price-reference" class="hint wide" aria-live="polite"></p>
+      <div id="price-reference" class="price-reference wide" aria-live="polite"></div>
       <p id="sample-warning" class="hint wide" role="status"></p>
-      <p class="hint wide">成交統計只供參考，不自動填入出價。請自行填寫上下限並確認；至少 3 筆相近成交才可確認。</p>
+      <p class="hint wide">成交統計為已納入且有單價的成交，含條件標籤，非出價建議，不自動填入出價。出價樣本需同址，或同街且樓層／坪數／屋齡至少一項相近；至少 3 筆才可自行填寫上下限並確認。離群為單價偏離已納入中位數逾 20%，僅提醒、不自動排除。區間差距以（上限減下限）除以下限計算。</p>
       <p id="range-warning" class="hint wide" role="status" aria-live="polite"></p>
       <label class="wide">主要成交依據<select name="primary"><option value="">尚未指定</option></select></label>
       <label>每坪下限（萬）<input name="low" type="number" min="0.1" max="999" step="0.1"></label>
@@ -110,5 +111,6 @@
 <script src="report-pptx.js"></script>
 <script src="report.js"></script>
 <script src="report-flow.js"></script>
+<script src="ui-shell.js"></script>
 </body>
 </html>

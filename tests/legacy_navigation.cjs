@@ -20,12 +20,21 @@ function wrapPage(page){
         await originalLocator('[data-step="'+target+'"]').click();
       }
     }
+    const layer=await locator.first().evaluate(e=>e.closest('[data-layer]')?.dataset.layer);
+    if(layer!=null)await originalLocator('[data-layer-tab="'+layer+'"]').click();
     const ids=await locator.first().evaluate(e=>{const list=[];for(let p=e.tagName==='SUMMARY'?e.parentElement.parentElement:e.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS'&&!p.open){if(!p.id)p.id='test-disclosure-'+Math.random().toString(36).slice(2);list.unshift(p.id);}return list;});
     for(const id of ids)await originalLocator('#'+id+'>summary').click();
   }
   const active=new Set(['innerText','waitFor','dblclick','click','fill','check','uncheck','selectOption','setInputFiles','press','focus','screenshot','evaluate','evaluateAll']);
   function wrap(locator){return new Proxy(locator,{get(target,key){const value=target[key];if(typeof value!=='function')return value;
-    if(active.has(key))return async(...args)=>{if(key!=='evaluateAll')await target.first().waitFor({state:'attached'});await reveal(target);return value.apply(target,args);};
+    if(active.has(key))return async(...args)=>{if(key!=='evaluateAll')await target.first().waitFor({state:'attached'});await reveal(target);
+      // Old suites requested a manual lookup. Entering step 2 now performs it;
+      // wait for that real request, and only click when retry remains available.
+      if(key==='click'&&await target.first().getAttribute('id')==='lookup-button'){
+        await page.waitForFunction(()=>document.querySelector('#lookup-results').getAttribute('aria-busy')!=='true');
+        if(!await target.isVisible())return;
+      }
+      return value.apply(target,args);};
     if(['first','last','nth','locator','filter','getByRole','getByText','getByLabel'].includes(key))return(...args)=>wrap(value.apply(target,args));
     return value.bind(target);
   }});}

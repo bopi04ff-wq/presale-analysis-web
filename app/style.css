@@ -1,19 +1,4 @@
-/* 版面：單欄帳冊式，細線分隔，數字用等寬字；青綠做主色，紅色只用在「特殊交易」標記 */
-:root{
-  --paper:#EBF0EF; --card:#F8FAF9; --ink:#10242A; --muted:#566B70; --line:#C6D3D1; --accent:#0B6E6E; --accent-ink:#FFFFFF; --seal:#BF3B22; --warn:#8A5A00;
-  --ramp1:#DCEDEA; --ramp2:#B3D9D3; --ramp3:#79BDB5; --ramp4:#3E9A93; --ramp5:#0B6E6E;
-  --c1:#0B6E6E; --c2:#B5651D; --c3:#3F5BA9; --c4:#8A3F7A;
-  --serif:"Noto Serif TC","Songti TC","PMingLiU",serif; --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; --mono:"DM Mono",ui-monospace,Menlo,Consolas,monospace;
-  color-scheme:light;
-}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --paper:#0D1A1D; --card:#142427; --ink:#E3EDEB; --muted:#8FA6A9; --line:#27403F; --accent:#46C3B6; --accent-ink:#06201E; --seal:#F27552; --warn:#E0B04A;
-  --ramp1:#173936; --ramp2:#1E524D; --ramp3:#2A746C; --ramp4:#3C9C92; --ramp5:#6FD0C4;
-  --c1:#46C3B6; --c2:#E39A55; --c3:#7E97E8; --c4:#C97DB8; color-scheme:dark;}}
-:root[data-theme="dark"]{
-  --paper:#0D1A1D; --card:#142427; --ink:#E3EDEB; --muted:#8FA6A9; --line:#27403F; --accent:#46C3B6; --accent-ink:#06201E; --seal:#F27552; --warn:#E0B04A;
-  --ramp1:#173936; --ramp2:#1E524D; --ramp3:#2A746C; --ramp4:#3C9C92; --ramp5:#6FD0C4;
-  --c1:#46C3B6; --c2:#E39A55; --c3:#7E97E8; --c4:#C97DB8; color-scheme:dark;}
+/* 查詢頁結構；全站色票、字體與共用元件由 theme.css 定義。 */
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55}
@@ -93,8 +78,6 @@ table.mx{border-collapse:separate;border-spacing:0;font-family:var(--mono);font-
 .mx td button.fl::after{content:"";position:absolute;top:0;right:0;border:5px solid transparent;border-top-color:var(--seal);border-right-color:var(--seal)}
 .mx td button.r1{background:var(--ramp1);color:var(--ink)} .mx td button.r2{background:var(--ramp2);color:var(--ink)}
 .mx td button.r3{background:var(--ramp3);color:var(--ink)} .mx td button.r4{background:var(--ramp4);color:#fff} .mx td button.r5{background:var(--ramp5);color:#fff}
-:root[data-theme="dark"] .mx td button.r3,:root[data-theme="dark"] .mx td button.r4,:root[data-theme="dark"] .mx td button.r5{color:#06201E}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .mx td button.r3,:root:not([data-theme="light"]) .mx td button.r4,:root:not([data-theme="light"]) .mx td button.r5{color:#06201E}}
 .legend{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin:8px 0;flex-wrap:wrap}
 .sw{width:22px;height:12px;border-radius:2px;display:inline-block}
 /* 明細 */

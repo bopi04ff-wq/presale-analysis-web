@@ -18,7 +18,7 @@ const server=http.createServer((req,res)=>{
   await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;
   try{
     browser=await chromium.launch();const base='http://127.0.0.1:'+server.address().port;
-    for(const width of [375,1440]){
+    for(const width of [375,1280]){
       const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage(),errors=[],requests=[];
       page.on('pageerror',e=>errors.push(e.message));
       page.on('response',r=>{if(r.url().startsWith(base)&&r.status()>=400)errors.push(String(r.status()));});

@@ -196,14 +196,14 @@
     if(available.length<3)form.elements.confirm.checked=false;
     form.elements.high.setCustomValidity(val('low') && val('high') && Number(val('high'))<Number(val('low')) ? '上限不得低於下限。' : '');
     var stats=priceStats(), flagged=cases.filter(c=>c.t.specialFlags).length, unusual=cases.filter(c=>outlier(c,stats)).length;
-    document.getElementById('price-reference').textContent=stats.count?'已納入成交：最低 '+num(stats.low,1)+'｜中位 '+num(stats.mid,1)+'｜最高 '+num(stats.high,1)+' 萬／坪（'+stats.count+' 筆有單價，含條件標籤；非出價建議）。':'尚無已納入的有效成交單價。';
-    document.getElementById('sample-warning').textContent=(unusual?'離群提醒 '+unusual+' 筆：單價偏離已納入中位數逾20%，僅提醒、不自動排除。':'')+(flagged?'特殊標籤 '+flagged+' 筆，請逐筆核對成交條件。':'');
-    document.getElementById('range-warning').textContent=wideRange()?'上下限差距超過 20%（以上限減下限，再除以下限），請縮小區間或確認差異原因。':'';
-    document.getElementById('eligibility').textContent='可計入出價樣本 '+available.length+' 筆；需同址，或同街且樓層／坪數／屋齡至少一項相近。';
+    document.getElementById('price-reference').innerHTML=stats.count?['最低','中位','最高'].map(function(label,i){return '<div><span>'+label+'</span><strong>'+num([stats.low,stats.mid,stats.high][i],1)+'</strong><small>萬／坪</small></div>';}).join(''):'';
+    document.getElementById('sample-warning').textContent=(unusual?'離群 '+unusual+' 筆；':'')+(flagged?'特殊標籤 '+flagged+' 筆，請核對。':'');
+    document.getElementById('range-warning').textContent=wideRange()?'上下限差逾 20%，請核對。':'';
+    document.getElementById('eligibility').textContent=available.length<3?'樣本 '+available.length+' 筆，不足 3 筆。':'可用樣本 '+available.length+' 筆';
   }
   function refreshCases(live) {
     cases=readCases(live);
-    document.getElementById('picked').innerHTML=(cases.length ? '<p>已納入 <b>'+cases.length+'</b> 筆中古成交。</p>' : '<p><b>尚未選成交。</b> 第2步查詢並納入，或<a href="index.html#r">回網站查行情</a>。</p>')+(skippedPre ? '<p>預售成交 '+skippedPre+' 筆未納入報告；本報告只支援中古屋。</p>' : '')+(skippedOther ? '<p>另有 '+skippedOther+' 筆資料不完整，未納入；請回原頁重新選取。</p>' : '');
+    document.getElementById('picked').innerHTML=(skippedPre ? '<p>預售 '+skippedPre+' 筆未納入；僅支援中古屋。</p>' : '')+(skippedOther ? '<p>'+skippedOther+' 筆資料不完整，未納入。</p>' : '');
     if(!val('road') && cases.length)form.elements.road.value=roadOf(address(cases[0]));
     form.elements.confirm.checked=false;refreshControls();loadTable();
   }

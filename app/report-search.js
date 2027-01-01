@@ -49,33 +49,39 @@
   function clearCache() { cache.clear(); }
   function init(input,onChange) {
     var status=document.getElementById('lookup-status'),results=document.getElementById('lookup-results'),button=document.getElementById('lookup-button');
-    var version=0, groups=[],limits=[30,30,30,30],place,index,pendingKey=null,completedKey=null;
+    var version=0, groups=[],limits=[30,30,30,30],place,index,pendingKey=null,completedKey=null,activeLayer=0;
     var tf=root.TransactionFilter,names=['同門牌','同巷弄（不含同門牌）','同路街（不含同巷弄）','同行政區（其他成交）'];
     function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
     function number(n){return n==null || n==='' || !Number.isFinite(Number(n)) || Number(n)<=0 ? '未查得' : Number(n).toLocaleString('en-US',{maximumFractionDigits:1});}
     function query(b){return {kind:'resale',districtCode:place.district.f,buildingId:b.id,county:place.county.n,district:place.district.n,building:b.a,excludeSpecial:false,filters:null};}
+    function addressParts(value){var text=String(value||'').normalize('NFKC'),match=text.match(/^(.*?)([0-9一二三四五六七八九十百]+(?:之[0-9]+)?號.*)$/);return match?{context:match[1],house:match[2]}:{context:'',house:text};}
     function render() {
       var source=tf.source('resale',index.meta);
       tf.setContext({kind:'resale',source:source,query:{kind:'resale',districtCode:place.district.f,county:place.county.n,district:place.district.n}});
-      results.innerHTML=groups.map(function(rows,i){return '<section data-layer="'+i+'" data-count="'+rows.length+'"><h3>'+names[i]+' · '+rows.length+' 筆</h3>'+(rows.length ? rows.slice(0,limits[i]).map(function(x,j){
+      results.innerHTML='<div class="lookup-layers" role="group" aria-label="成交範圍">'+groups.map((rows,i)=>'<button type="button" data-layer-tab="'+i+'" aria-pressed="'+(i===activeLayer)+'" aria-controls="lookup-layer-'+i+'">'+['同門牌','同巷弄','同路段','行政區'][i]+' '+rows.length+'</button>').join('')+'</div>'+groups.map(function(rows,i){var lastContext=addressParts(place.county.n+place.district.n+place.local).context;return '<section id="lookup-layer-'+i+'" data-layer="'+i+'" data-count="'+rows.length+'"'+(i===activeLayer?'':' hidden')+'><h3>'+names[i]+' · '+rows.length+' 筆</h3>'+(rows.length ? rows.slice(0,limits[i]).map(function(x,j){
         var r=x.r,raw=r[14] || [],age=r[7]!=null ? Math.floor(r[0]/10000)-(r[7]+1911) : null;
         if(age<0)age=null;
         var flags=Object.keys(index.meta.flags || {}).filter(function(name){return index.meta.flags[name]&r[8];});
-        return '<article class="lookup-card"><strong>'+esc(raw[0] || x.b.a)+'</strong><p>'+esc(String(r[0]).replace(/^(\d{4})(\d{2})(\d{2})$/,'$1/$2/$3'))+' · '+esc(raw[9] || '樓層未查得')+'</p><p>建坪（不含車位） '+number(r[4])+' 坪 · 成交時屋齡 '+(age==null ? '未查得' : '約 '+age+' 年')+' · '+esc(raw[8] || r[11] || '型態未查得')+'</p><p>總價 '+number(r[2])+' 萬 · 單價 '+number(r[3])+' 萬／坪</p><p class="lookup-flags">'+esc(flags.join('、') || '未標記特殊交易')+'</p>'+root.DataQuality.tag(root.DataQuality.rowHasMissing(r,'resale'))+tf.caseControl(r,'resale','lookup-'+i,j,{kind:'resale',source:source,query:query(x.b)})+'</article>';
-      }).join('')+(rows.length>limits[i] ? '<button type="button" data-more="'+i+'">再顯示 30 筆</button>' : '') : '<p class="hint">未查得此層成交，不推估。'+(i===1 && !parts(place.local).lane ? '輸入門牌沒有巷弄。' : i===2 && !parts(place.local).road ? '輸入門牌沒有可辨識路街名。' : '')+'</p>')+'</section>';}).join('')+'<p class="case-storage" role="status">納入／排除與原因只存此瀏覽器；清除瀏覽器資料可能遺失。</p>';
+        var fullAddress=raw[0] || x.b.a,parts=addressParts(fullAddress),house=parts.house;
+        if(/號(?:之[0-9]+)?$/.test(house))house+=' '+(raw[9] || '樓層未查得');
+        var context=parts.context && normal(parts.context)!==normal(lastContext) ? '<p class="lookup-context">'+esc(parts.context)+'</p>' : '';lastContext=parts.context;
+        var detail='<p>完整地址：'+esc(fullAddress)+'</p><p>樓層：'+esc(raw[9] || '未查得')+'</p><p>型態：'+esc(raw[8] || r[11] || '未查得')+'</p><p>'+esc(flags.join('、') || '未標記特殊交易')+'</p>';
+        var control=tf.caseControl(r,'resale','lookup-'+i,j,{kind:'resale',source:source,query:query(x.b)}).replace('<summary>更多</summary>','<summary>更多</summary>'+detail);
+        return context+'<article class="lookup-card"><strong>'+esc(house)+'</strong><p class="lookup-meta">'+esc(String(r[0]).replace(/^(\d{4})(\d{2})(\d{2})$/,'$1/$2/$3'))+'・'+number(r[4])+'坪・'+(age==null ? '屋齡未查得' : '屋齡'+age+'年')+'</p><p class="lookup-price"><span><b class="lookup-total">'+number(r[2])+'</b> 萬</span><span class="lookup-unit">'+number(r[3])+' 萬／坪</span></p>'+(flags.length?'<p class="lookup-flags">'+esc(flags.join('、'))+'</p>':'')+root.DataQuality.tag(root.DataQuality.rowHasMissing(r,'resale'))+control+'</article>';
+      }).join('')+(rows.length>limits[i] ? '<button type="button" data-more="'+i+'">再顯示 30 筆</button>' : '') : '<p class="hint">未查得此層成交，不推估。'+(i===1 && !parts(place.local).lane ? '輸入門牌沒有巷弄。' : i===2 && !parts(place.local).road ? '輸入門牌沒有可辨識路街名。' : '')+'</p>')+'</section>';}).join('')+'<p class="case-storage" role="status"></p>';
     }
-    function busy(value){button.disabled=value;results.setAttribute('aria-busy',String(value));}
-    function invalidate(){version++;pendingKey=null;completedKey=null;busy(false);results.innerHTML='';status.textContent='門牌已變更，進入「選成交」自動查詢，也可按查詢或 Enter。';}
+    function busy(value){button.disabled=value;button.hidden=value || completedKey===normal(input.value);results.setAttribute('aria-busy',String(value));}
+    function invalidate(){version++;pendingKey=null;completedKey=null;busy(false);results.innerHTML='';document.getElementById('lookup-data-description').textContent='';status.textContent='門牌已變更，進入「選成交」自動查詢，也可按查詢或 Enter。';}
     async function search() {
       var value=input.value,key=normal(value);
       if(!key || pendingKey===key)return;
-      var current=++version;pendingKey=key;completedKey=null;busy(true);results.innerHTML='';status.textContent='正在辨識門牌並載入指定行政區…';
+      var current=++version;pendingKey=key;completedKey=null;busy(true);results.innerHTML='';document.getElementById('lookup-data-description').textContent='';status.textContent='正在辨識門牌並載入指定行政區…';
       try{
         var idx=await get('data/r/index.json');if(current!==version)return;
         var target=parse(value,idx);if(target.error){status.textContent=target.error;return;}
         if(!/^d_[0-9a-f]{16}$/.test(target.district.f))throw Error('district');
         var buildings=await get('data/r/'+target.district.f+'.json');if(current!==version)return;
-        place=target;index=idx;groups=[[],[],[],[]];limits=[30,30,30,30];
+        place=target;index=idx;groups=[[],[],[],[]];limits=[30,30,30,30];activeLayer=0;
         buildings.forEach(function(b){b.r.forEach(function(r){
           var address=normal((r[14] || [])[0] || b.a),county=normal(place.county.n),district=normal(place.district.n);
           if(address.indexOf(county)===0)address=address.slice(county.length);
@@ -85,17 +91,21 @@
         groups.forEach(function(rows){rows.sort(function(a,b){return b.r[0]-a.r[0];});});
         var count=groups.reduce(function(n,rows){return n+rows.length;},0),period=tf.source('resale',idx.meta).period;
         status.textContent=place.county.n+place.district.n+' · '+(count ? '共 '+count+' 筆，分層互不重複。' : '未查得可用住宅成交，不推估。')+' 成交期間 '+period.from+'～'+period.to+'；產製 '+idx.meta.built+'。僅保留最近 8 季資料；未查得不代表沒有成交。資料來源：內政部實價登錄，政府資料開放授權條款第 1 版。';
+        var fullStatus=status.textContent;
+        status.innerHTML='<span>'+esc(addressParts(input.value).context)+' · '+count+' 筆'+(count?'':'，未查得可用成交')+'</span>';
+        document.getElementById('lookup-data-description').innerHTML='<p>'+esc(fullStatus)+'</p><p>納入／排除與原因只存此瀏覽器；清除瀏覽器資料可能遺失。</p>';
         render();
         completedKey=key;
       }catch(e){if(current===version)status.textContent='資料載入失敗，尚未完成查詢；請按「查詢門牌成交」重試。';}
       finally{if(current===version){pendingKey=null;busy(false);}}
     }
     // Automatic entry and Enter coalesce with an existing/successful lookup.
-    // The visible button still allows a deliberate refresh or retry.
+    // Retry stays available after failures or address changes.
     api.ensureSearch=function(){if(completedKey!==normal(input.value))return search();};
     tf.bindCases(results);
     results.addEventListener('casechange',onChange);
     results.addEventListener('click',function(e){var b=e.target.closest('[data-more]');if(b){limits[Number(b.dataset.more)]+=30;render();}});
+    results.addEventListener('click',function(e){var tab=e.target.closest('[data-layer-tab]');if(tab){activeLayer=Number(tab.dataset.layerTab);results.querySelectorAll('[data-layer]').forEach(x=>x.hidden=Number(x.dataset.layer)!==activeLayer);results.querySelectorAll('[data-layer-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x===tab)));return;}var card=e.target.closest('.lookup-card');if(card&&!e.target.closest('button,input,label,details,a')&&!root.getSelection().toString()){var toggle=card.querySelector('[data-case-toggle]');if(toggle)toggle.click();}});
     input.addEventListener('input',invalidate);
     input.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();api.ensureSearch();}});
     button.onclick=search;

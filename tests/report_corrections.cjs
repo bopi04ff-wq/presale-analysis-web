@@ -18,21 +18,23 @@ async function parity(page){
  for(let i=0;i<slides.length;i++){const xml=await zip.file(slides[i]).async('string'),text=Array.from(xml.matchAll(/<a:t>([\s\S]*?)<\/a:t>/g),m=>m[1].replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'")).join('').replace(/\s/g,'');assert.equal(text,source[i],'PPTX parity '+(i+1));}
 }
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch();try{
- for(const width of [375,1440]){const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage(),errors=[],outgoing=[],base='http://127.0.0.1:'+server.address().port;
+ for(const width of [375,1280]){const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage(),errors=[],outgoing=[],base='http://127.0.0.1:'+server.address().port;
  page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base)&&!r.url().startsWith('blob:')&&!r.url().startsWith('data:'))outgoing.push(r.url());});
  await page.addInitScript(notes=>{localStorage.setItem('ps_case_notes_v1',JSON.stringify(notes));localStorage.setItem('ps_report_subject_v1',JSON.stringify({title:'合成退回修正驗收',address:'合成市合成區合成路10號',ask:'1800',area:'30',floor:'2',road:'合成路',parkArea:'0',parkPrice:'0'}));},notes);
  await page.goto(base+'/report.html');await page.waitForFunction(()=>document.querySelector('.table-page tbody tr'));
  for(const name of ['low','high'])assert.equal(await page.locator('[name='+name+']').inputValue(),'');
- assert.match(await page.locator('#price-reference').innerText(),/最低 50.*中位 52.*最高 100/);
+ assert.deepEqual(await page.locator('#price-reference strong').allTextContents(),['50','52','100']);
+ assert.deepEqual(await page.locator('#price-reference span').allTextContents(),['最低','中位','最高']);
  assert.match(await page.locator('#sample-warning').innerText(),/離群.*特殊/);
  assert.match(await page.locator('.comp').filter({hasText:'100'}).innerText(),/離群.*含裝潢家具|含裝潢家具.*離群/);
  assert.equal(await page.locator('.subject-visual,.distribution-page .map-empty,.rent-map-page').count(),0);
  assert.doesNotMatch(await page.locator('.subject-page').innerText(),/未查得|總樓層|土地坪數|屋齡|格局/);
  assert.doesNotMatch(await page.locator('.table-page thead').innerText(),/樓層/);
  assert.doesNotMatch(await page.locator('.table-page').innerText(),/對照第 02 章成交分布/);
- assert.match(await page.locator('#geo-editor').innerText(),/開啟地圖與定位.*本案位置.*點選/s);
+ assert.match(await page.locator('#geo-editor').innerText(),/開啟地圖與定位.*本案位置/s);
+ const geoHelp=page.locator('#pageInfo .inline-help').filter({hasText:'定位不到時'});await geoHelp.locator('summary').click();assert.match(await geoHelp.innerText(),/開啟地圖與定位.*本案位置.*點選/s);await page.locator('#pageInfo>summary').click();
  await page.locator('[name=low]').fill('50');await page.locator('[name=high]').fill('60');assert.equal(await page.locator('#range-warning').innerText(),'');
- await page.locator('[name=high]').fill('60.1');assert.match(await page.locator('#range-warning').innerText(),/超過 20%/);
+ await page.locator('[name=high]').fill('60.1');assert.match(await page.locator('#range-warning').innerText(),/差逾 20%/);
  await page.locator('[name=confirm]').check();assert.match(await page.locator('.advice-page').first().innerText(),/超過 20%/);
  await page.locator('[name=high]').fill('49');assert.equal(await page.locator('[name=high]').evaluate(e=>e.checkValidity()),false);
  await page.locator('[name=low]').fill('');await page.locator('[name=high]').fill('');

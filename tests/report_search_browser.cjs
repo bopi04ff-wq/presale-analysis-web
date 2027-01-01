@@ -27,7 +27,7 @@ const server=http.createServer((req,res)=>{
   await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;
   try{
     browser=await chromium.launch();const base='http://127.0.0.1:'+server.address().port;
-    for(const width of [375,1440]){
+    for(const width of [375,1280]){
       const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage(),requests=[],errors=[];
       page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
       await page.goto(base+'/report.html');
@@ -38,22 +38,22 @@ const server=http.createServer((req,res)=>{
       assert.deepEqual(await page.locator('[data-layer]').evaluateAll(es=>es.map(e=>Number(e.dataset.count))),[1,2,1,55]);
       assert.match(await page.locator('[data-layer="1"]').innerText(),/10號之1/);
       const card=page.locator('[data-layer="0"] .lookup-card');
-      assert.match(await card.innerText(),/30.*坪/);assert.match(await card.innerText(),/二層/);assert.match(await card.innerText(),/35.*年/);assert.match(await card.innerText(),/公寓/);
+      await card.locator('.case-more summary').click();assert.match(await card.innerText(),/30.*坪/);assert.match(await card.innerText(),/二層/);assert.match(await card.innerText(),/35.*年/);assert.match(await card.innerText(),/公寓/);
       assert.match(await page.locator('[data-layer="1"]').innerText(),/親友/);
-      assert.match(await page.locator('[data-layer="2"]').innerText(),/總價 未查得/);
-      assert.match(await page.locator('[data-layer="2"]').innerText(),/不含車位） 未查得/);
+      assert.match(await page.locator('[data-layer="2"] .lookup-total').innerText(),/未查得/);
+      assert.match(await page.locator('[data-layer="2"] .lookup-meta').innerText(),/未查得坪/);
       assert.equal(await page.locator('[data-layer="3"] .lookup-card').count(),30);
       await page.locator('[data-layer="3"] [data-more]').click();
       assert.equal(await page.locator('[data-layer="3"] .lookup-card').count(),55);
       await card.locator('[value=included]').check();
-      await page.waitForFunction(()=>document.querySelector('#picked').textContent.includes('已納入'));
+      await page.waitForFunction(()=>document.querySelector('#flow-selected').textContent==='已選 1 筆');
       const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('ps_case_notes_v1')));
       const key=JSON.stringify(['resale','115S3','a','1']);
       assert.equal(saved[key].snapshot.identity.transactionId,'1');assert.equal(saved[key].snapshot.query.buildingId,'1');
       assert.equal(saved[key].snapshot.transaction.totalPriceNtd,'12000000');
       await card.locator('[data-case-favorite]').click();
       await card.locator('[value=excluded]').check();
-      await page.waitForFunction(()=>document.querySelector('#picked').textContent.includes('尚未選成交'));
+      await page.waitForFunction(()=>document.querySelector('#eligibility').textContent==='樣本 0 筆，不足 3 筆。');
       assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem('ps_case_notes_v1'))[key].favorite,key),true);
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       assert.deepEqual([...new Set(requests.filter(u=>u.includes('/data/')).map(u=>new URL(u).pathname))].sort(),['/data/r/'+code+'.json','/data/r/index.json'].sort());
@@ -81,7 +81,7 @@ const server=http.createServer((req,res)=>{
     await page.evaluate(()=>{Storage.prototype.setItem=function(){throw Error('storage full');};});
     await page.locator('[data-layer="0"] [value=included]').check();
     assert.match(await page.locator('.case-storage').innerText(),/儲存不可用/);
-    assert.match(await page.locator('#picked').innerText(),/已納入/);
+    assert.equal(await page.locator('#flow-selected').textContent(),'已選 1 筆');
     await context.close();console.log('PASS report lookup retry, stale response and storage failure');
   }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

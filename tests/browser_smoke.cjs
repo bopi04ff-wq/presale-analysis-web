@@ -40,7 +40,7 @@ async function run() {
   try {
     browser = await chromium.launch();
     const base = 'http://127.0.0.1:' + server.address().port + '/';
-    for (const width of [375, 1440]) {
+    for (const width of [375, 1280]) {
       const context = await browser.newContext({ viewport: { width, height: 850 } });
       const page = await context.newPage();
       const errors = [], requests = [];
@@ -54,7 +54,7 @@ async function run() {
       await page.locator('#q').fill('不存在的合成搜尋字串xyz');
       await page.locator('.list .note').waitFor();
       assert((await page.locator('.list .note').innerText()).includes('資料期間內沒有成交'));
-      let times = await page.locator('#dataTimes').innerText();
+      let times = await page.locator('#dataTimes details p').innerText();
       assert(times.includes(pre.meta.built) && times.includes(formatDate(pre.meta.date_min)) && times.includes(formatDate(pre.meta.date_max)) && times.includes('可能尚未完整'));
       await page.locator('a[href="#guide"]').click();
       await page.locator('.guide details > summary').first().waitFor();
@@ -65,7 +65,7 @@ async function run() {
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.goto(base + '#p-' + project.id);
       await page.locator('#cmpThis').waitFor();
-      assert((await page.locator('#dataTimes').innerText()).includes('本建案最近一筆成交日（含特殊交易，排除已標記解約）：' + (project.latest ? formatDate(project.latest) : '未提供')));
+      assert((await page.locator('#dataTimes details p').innerText()).includes('本建案最近一筆成交日（含特殊交易，排除已標記解約）：' + (project.latest ? formatDate(project.latest) : '未提供')));
       const chart = page.locator('#cb svg[role=slider]');
       await chart.focus(); await page.keyboard.press('Home');
       assert.equal(await chart.getAttribute('aria-valuenow'), '1');
@@ -102,7 +102,7 @@ async function run() {
       assert(await page.locator('.chart-data table').count());
       assert((await page.locator('.chart-data table').textContent()).includes(project.n));
       assert((await page.locator('.cmp-table').innerText()).includes(project.n));
-      assert((await page.locator('#dataTimes').innerText()).includes('已選建案中最近一筆成交日'));
+      assert((await page.locator('#dataTimes details p').innerText()).includes('已選建案中最近一筆成交日'));
 
       // Three synthetic pairs exercise higher, lower and roughly equal prices.
       const sample = JSON.parse(JSON.stringify(buildings));
@@ -128,15 +128,17 @@ async function run() {
       await page.locator('#rcmpthis').waitFor();
       assert(await page.locator('.chart-data table').count());
       assert.equal(await page.locator('#cb [data-chart-line]').count(), 0);
-      assert((await page.locator('#dataTimes').innerText()).includes('本門牌最近一筆成交日（含特殊交易，解約未辨識）：' + formatDate(Math.max(...building.r.map(row => row[0])))));
+      assert((await page.locator('#dataTimes details p').innerText()).includes('本門牌最近一筆成交日（含特殊交易，解約未辨識）：' + formatDate(Math.max(...building.r.map(row => row[0])))));
       let resaleCounts = await page.locator('p.sample-counts').innerText();
       assert(resaleCounts.includes('計入 1 筆、排除 2 筆、單價缺漏或不可用 1 筆'));
       assert(resaleCounts.includes('親友/配偶等 2') && resaleCounts.includes('單價缺漏 1'));
+      await page.locator('.page-help:has(> .verdict) > summary').click();
       const resaleVerdict = await page.locator('.verdict').innerText();
       assert(resaleVerdict.includes('固定排除特殊交易'));
       await page.locator('#bx').click();
       resaleCounts = await page.locator('p.sample-counts').innerText();
       assert(resaleCounts.includes('計入 2 筆、排除 0 筆、單價缺漏或不可用 1 筆'));
+      await page.locator('.page-help:has(> .verdict) > summary').click();
       assert.equal(await page.locator('.verdict').innerText(), resaleVerdict);
       await page.locator('#bx').click();
       if (resale.meta.months.includes(Math.floor(last / 100))) {
@@ -157,7 +159,10 @@ async function run() {
           assert((await table.innerText()).includes('成交時屋齡'));
           assert((await table.innerText()).includes('1,200 萬') && (await table.innerText()).includes('有車位，金額待確認'));
           assert.equal(await table.locator('tbody tr').count(), 1);
-          assert((await page.locator('.filter-count').innerText()).includes('原始 3 筆'));
+          assert.equal(await page.locator('.filter-count').innerText(),'1 筆');
+          if(!await page.locator('#pageInfo').evaluate(e=>e.open))await page.locator('#pageInfo>summary').click();
+          assert.match(await page.locator('#pageInfo').innerText(),/原始 3 筆/);
+          await page.locator('#pageInfo>summary').click();
           await page.locator('.subject-compare summary').click();
           await page.locator('.subject-form [name=ask]').fill('9876543');
           await page.locator('.subject-form [name=area]').fill('30');
@@ -220,11 +225,12 @@ async function run() {
           await page.locator('.transaction-filters summary').click();
           await page.locator('.transaction-filters [name=parking]').selectOption('no');
           await page.locator('.transaction-filters button[type=submit]').click();
-          assert((await page.locator('.filter-count').innerText()).includes('逐筆篩選後 0 筆'));
+          assert((await page.locator('.filter-count').innerText()).includes('0 筆'));
           await page.locator('[data-reset-filters]').click();
         }
         if (tab === 'pair') {
-          const text = await page.locator('#bp').innerText();
+          if(!await page.locator('#pageInfo').evaluate(e=>e.open))await page.locator('#pageInfo>summary').click();while(await page.locator('#pageInfo .page-help:not([open]) > summary').count())await page.locator('#pageInfo .page-help:not([open]) > summary').first().click();
+          const text = await page.locator('#bp').innerText()+' '+await page.locator('#pageInfo').innerText();
           assert(text.includes('後次成交價較高 1 組、較低 1 組、持平 1 組'));
           assert(text.includes('價差不是實際賺賠'));
           assert(text.includes('稅費') && text.includes('車位') && text.includes('裝修') && text.includes('戶別不確定'));
@@ -234,12 +240,12 @@ async function run() {
       await page.locator('#rcompare').click();
       await page.locator('.cmp-table').waitFor();
       assert((await page.locator('.cmp-table').innerText()).includes(building.a));
-      assert((await page.locator('#dataTimes').innerText()).includes('已選門牌中最近一筆成交日'));
+      assert((await page.locator('#dataTimes details p').innerText()).includes('已選門牌中最近一筆成交日'));
       await page.goto(base + '#r-' + district.f);
       await page.locator('#rage').waitFor();
       assert(await page.locator('.chart-data table').count());
       const districtLatest = buildings.reduce((latest, item) => item.r.reduce((max, row) => Math.max(max, row[0]), latest), 0);
-      assert((await page.locator('#dataTimes').innerText()).includes('本行政區最近一筆成交日（含特殊交易，解約未辨識）：' + formatDate(districtLatest)));
+      assert((await page.locator('#dataTimes details p').innerText()).includes('本行政區最近一筆成交日（含特殊交易，解約未辨識）：' + formatDate(districtLatest)));
       await page.locator('#rage').selectOption('unknown');
       assert((await page.locator('#rcnt').innerText()).includes('符合'));
       await page.goto(base + '#r-a_0-abcdef12');
@@ -262,6 +268,7 @@ async function run() {
       await checkContext.route('**/data/z.json', route => route.fulfill({ json: syntheticProjects.map(x => ({ id: x.id, rows: syntheticRows })) }));
       await checkPage.goto(base + '#p-' + syntheticProjects[0].id);
       await checkPage.locator('[data-room="2"]').click();
+      await checkPage.locator('.page-help:has(> .verdict) > summary').click();
       let verdict = await checkPage.locator('.verdict').innerText();
       assert(verdict.includes('本案 1 筆') && verdict.includes('3 個建案共 3 筆') && verdict.includes('排除特殊交易'));
       let counts = await checkPage.locator('p.sample-counts').innerText();
@@ -270,6 +277,7 @@ async function run() {
       await checkPage.locator('#cb svg').click();
       assert((await checkPage.locator('#ro').innerText()).includes('計入 1 筆、排除 2 筆、單價缺漏或不可用 1 筆'));
       await checkPage.locator('#excl').click();
+      await checkPage.locator('.page-help:has(> .verdict) > summary').click();
       verdict = await checkPage.locator('.verdict').innerText();
       assert(verdict.includes('本案 2 筆') && verdict.includes('3 個建案共 6 筆') && verdict.includes('包含特殊交易'));
       counts = await checkPage.locator('p.sample-counts').innerText();
@@ -278,7 +286,8 @@ async function run() {
       await checkPage.locator('[data-tab="sales"]').click();
       assert((await checkPage.locator('td.e').count()) > 0);
       assert((await checkPage.locator('td.e').first().getAttribute('title')).includes('資料期間內沒有成交'));
-      assert((await checkPage.locator('#panel').innerText()).includes('不代表未售出、沒有價值'));
+      await checkPage.locator('#pageInfo>summary').click();while(await checkPage.locator('#pageInfo .page-help:not([open]) > summary').count())await checkPage.locator('#pageInfo .page-help:not([open]) > summary').first().click();
+      assert((await checkPage.locator('#pageInfo').innerText()).includes('不代表未售出、沒有價值'));await checkPage.locator('#pageInfo>summary').click();
       await checkPage.locator('[data-tab="list"]').click();
       const preTable = checkPage.locator('.transaction-table');
       assert((await preTable.innerText()).includes('特殊條件') && (await preTable.innerText()).includes('資料不足'));
@@ -312,7 +321,7 @@ async function run() {
       await checkPage.locator('[name=areaMax]').fill('31');
       await checkPage.locator('.transaction-filters [name=parking]').selectOption('yes');
       await checkPage.locator('.transaction-filters button[type=submit]').click();
-      assert((await checkPage.locator('.filter-count').innerText()).includes('逐筆篩選後 9 筆'));
+      assert((await checkPage.locator('.filter-count').innerText()).includes('9 筆'));
       await checkPage.locator('[data-reset-filters]').click();
       await checkPage.locator('[data-room="4"]').click();
       assert((await checkPage.locator('#panel').innerText()).includes('資料期間內沒有成交'));

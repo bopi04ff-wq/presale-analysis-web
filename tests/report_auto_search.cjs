@@ -18,7 +18,7 @@ const server=http.createServer((req,res)=>{
 });
 (async()=>{
   await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch();
-  try{for(const width of [375,1440]){
+  try{for(const width of [375,1280]){
     const page=await browser.newPage({viewport:{width,height:900}}),errors=[];
     page.on('pageerror',e=>errors.push(e.message));await page.route('https://**',r=>r.abort());
     await page.goto('http://127.0.0.1:'+server.address().port+'/report.html');

@@ -79,6 +79,9 @@
         }
       }
       if (!current()) return;
+      if(total)window.SearchHistory.add(R.searchQ,'resale');
+      if(total===1 && R.openSingle){R.openSingle=false;location.hash='r-'+found[0].b[0]+'-'+found[0].b[1];return;}
+      R.openSingle=false;
       var h = '<div class="count-line">符合 ' + p.n0(total) + ' 個門牌</div><div class="list">';
       h += found.map(function (x) { var b = x.b, age = ageOf(b[4]), sc = b[7], summary = {included:sc[0],excluded:sc[1],missing:sc[2],reasons:sc[3]};
         return '<a class="dcard" href="#r-' + b[0] + '-' + b[1] + '"><div><div class="nm">' + p.esc(b[2]) + ' ' + window.DataQuality.tag(window.DataQuality.hasMissing(b[2],x.place.c.n,x.place.d.n)) + '</div><div class="meta">' + p.esc(x.place.c.n + x.place.d.n) + ' · ' + p.esc(b[3]) + ' · ' + (age === null ? '屋齡不詳' : '屋齡約 ' + age + ' 年') + '</div><div class="meta sample-counts">單價：' + p.unitCountText(summary, FN) + '</div></div><div class="px"><b>' + p.n1(b[5]) + '</b> <span>萬/坪</span></div></a>';
@@ -164,8 +167,8 @@
 
   /* ---------- 首頁：縣市 → 行政區 ---------- */
   function home() {
-    var p = P(), m = R.idx.meta, ms = m.months, h = seg('res') + '<h1>中古屋行情：搜尋門牌或選行政區</h1><p class="lede">全台有資料的縣市共 ' + p.n0(m.rows) + ' 筆住宅成屋成交，交易日 ' + p.ml(ms[0]) + ' 起。中古屋登記資料沒有社區名稱，所以依行政區與門牌整理；預售屋首次登記、車位單賣已不計入。</p>';
-    h += '<div class="row"><label for="rglobalcounty">搜尋範圍</label><select id="rglobalcounty" aria-label="搜尋縣市"><option value="">全部全台</option>' + R.idx.counties.map(function (c) { return '<option value="' + p.esc(c.c) + '"' + (R.searchCounty === c.c ? ' selected' : '') + '>' + p.esc(c.n) + '</option>'; }).join('') + '</select><select id="rglobalage" aria-label="搜尋屋齡">' + ageOptions(R.searchAge) + '</select></div><p class="note">可先選縣市，只載入該縣市的門牌資料。屋齡依完工年份估算；不詳者可選「屋齡不詳」。門牌僅包含資料期間有成交者。</p><div class="search"><input id="rglobalq" type="search" placeholder="搜尋路名或門牌，如德惠街12號" value="' + p.esc(R.searchQ) + '" aria-label="搜尋路名或門牌"></div><div id="rsearchresults" aria-live="polite"></div><div id="rdistricts">';
+    var p = P(), m = R.idx.meta, ms = m.months, h = seg('res') + '<h1>中古屋行情</h1><p class="lede">全台有資料的縣市共 ' + p.n0(m.rows) + ' 筆住宅成屋成交，交易日 ' + p.ml(ms[0]) + ' 起。中古屋登記資料沒有社區名稱，所以依行政區與門牌整理；預售屋首次登記、車位單賣已不計入。</p>';
+    h += '<div class="row resale-search-filters"><label class="sr-only" for="rglobalcounty">搜尋範圍</label><select id="rglobalcounty" aria-label="搜尋縣市"><option value="">全部全台</option>' + R.idx.counties.map(function (c) { return '<option value="' + p.esc(c.c) + '"' + (R.searchCounty === c.c ? ' selected' : '') + '>' + p.esc(c.n) + '</option>'; }).join('') + '</select><select id="rglobalage" aria-label="搜尋屋齡">' + ageOptions(R.searchAge) + '</select></div><p class="note">可先選縣市，只載入該縣市的門牌資料。屋齡依完工年份估算；不詳者可選「屋齡不詳」。門牌僅包含資料期間有成交者。</p><div class="search"><input id="rglobalq" type="search" placeholder="搜尋路名或門牌，如德惠街12號" value="' + p.esc(R.searchQ) + '" aria-label="搜尋路名或門牌"></div><div id="rsearchresults" aria-live="polite"></div><div id="rdistricts">';
     R.idx.counties.forEach(function (c) {
       h += '<details class="county-list"><summary>' + p.esc(c.n) + '</summary><div class="list">';
       c.d.forEach(function (d) {
@@ -217,6 +220,7 @@
     arr.forEach(function (b, i) { if (R.ty !== '全部' && b.ty !== R.ty) return; if (!ageMatches(b.by, R.age)) return; if (q && normalize(b.a).indexOf(normalize(q)) < 0) return; list.push([b, i]); });
     var srt = { cnt: function (x, y) { return y[0].k - x[0].k; }, hi: function (x, y) { return (y[0].m || 0) - (x[0].m || 0); }, lo: function (x, y) { return (x[0].m == null) - (y[0].m == null) || (x[0].m || 0) - (y[0].m || 0); }, age: function (x, y) { return (y[0].by || 0) - (x[0].by || 0); }, pair: function (x, y) { return (y[0].p.length + y[0].q.length) - (x[0].p.length + x[0].q.length) || y[0].k - x[0].k; } }[R.sort];
     list.sort(srt);
+    if(list.length && q)window.SearchHistory.add(findDist(fid).c.n+findDist(fid).d.n+R.q,'resale');
     document.getElementById('rcnt').textContent = '符合 ' + p.n0(list.length) + ' 棟建築（只列有成交的門牌）';
     document.getElementById('rlist').innerHTML = list.slice(0, R.shown).map(function (x) {
       var b = x[0];
@@ -238,7 +242,7 @@
     var rows = b.r.filter(function (r) { return !(B.excl && (r[8] & mask)); });
     var vals = rows.map(function (r) { return r[3]; }).filter(function (v) { return v != null && v > 0; });
     var counts = p.unitCounts(b.r, 3, 8, mask, B.excl, true);
-    var h = '<a class="back" href="#r-' + fid + '">← 回' + p.esc(f.d.n) + '</a><div class="phead"><h1>' + p.esc(b.a) + '</h1><div class="muted small">' + p.esc(f.c.n + f.d.n) + ' · ' + p.esc(b.ty) + (b.by ? ' · ' + (b.by + 1911) + ' 年完工（屋齡約 ' + (new Date().getFullYear() - 1911 - b.by) + ' 年）' : '') + '</div><button class="cmpbtn" id="rcmpthis" aria-pressed="' + selected(fid, b.id) + '">' + (selected(fid, b.id) ? '已加入比較' : '＋加入比較') + '</button> <button class="cmpbtn" id="favBuilding" aria-pressed="' + window.Favorites.hasBuilding(fid,b.id) + '">' + (window.Favorites.hasBuilding(fid,b.id) ? '已收藏門牌' : '收藏門牌') + '</button><span id="favorite-status" class="note" role="status"></span></div>';
+    var h = '<a class="back" href="#r-' + fid + '">← 回' + p.esc(f.d.n) + '</a><div class="phead"><h1>' + p.esc(b.a) + '</h1><div class="muted small">' + p.esc(f.c.n + f.d.n) + ' · ' + p.esc(b.ty) + (b.by ? ' · ' + (b.by + 1911) + ' 年完工（屋齡約 ' + (new Date().getFullYear() - 1911 - b.by) + ' 年）' : '') + '</div><div class="property-actions"><button class="cmpbtn" id="rcmpthis" aria-pressed="' + selected(fid, b.id) + '">' + (selected(fid, b.id) ? '已加入比較' : '＋加入比較') + '</button> <button class="cmpbtn" id="favBuilding" aria-pressed="' + window.Favorites.hasBuilding(fid,b.id) + '">' + (window.Favorites.hasBuilding(fid,b.id) ? '已收藏門牌' : '收藏門牌') + '</button></div><span id="favorite-status" class="note" role="status"></span></div>';
     h += window.DataQuality.notice(window.DataQuality.hasMissing(b.a,b.ty,f.c.n,f.d.n) || b.r.some(function (r) { return window.DataQuality.rowHasMissing(r,'resale'); }));
     h += '<div class="tiles"><div class="tile"><div class="k">單價中位數</div><div class="v">' + p.n1(p.median(vals)) + ' <small>萬/坪</small></div></div><div class="tile"><div class="k">單價計入／全部</div><div class="v">' + p.n0(counts.included) + ' <small>／ ' + p.n0(b.r.length) + '</small></div></div></div><p class="note sample-counts">單價統計：' + p.unitCountText(counts, FN) + '</p>';
     h += verdict(f, b, arr);
@@ -291,8 +295,8 @@
       return '<div class="trow"><span class="a">' + p.ds(r[0]) + '</span><span>' + p.esc(r[10] || (r[1] ? r[1] + '樓' : '')) + ' · ' + p.n1(r[4]) + ' 坪 · ' + p.esc(r[5]) + '</span><span class="n">' + p.n0(r[2]) + ' 萬</span><span class="s">' + (r[3] != null ? p.n1(r[3]) + ' 萬/坪' : '單價缺漏') + (r[6] ? ' · 含車位 ' + p.n0(r[6]) + ' 萬' : '') + (r[7] ? ' · ' + (r[7] + 1911) + ' 年完工' : '') + ' ' + tags(r[8]) + (r[9] ? '<br>備註：' + p.esc(r[9]) : '') + '</span></div>';
     }).join('') + (a.length ? '' : '<p class="note">' + p.noMatches() + '</p>') + '</div>';
     var more = a.length > B.listN ? '<button class="more" id="lm">再顯示 60 筆（還有 ' + (a.length - B.listN) + ' 筆）</button>' : '';
-    h += '<p class="note">單價＝（總價－車位價）÷（建物面積－車位面積），已換算為萬/坪。總價含車位。</p>';
-    el.innerHTML = tf.render(rows, 'resale', B.filters, b.r.length) + '<button type="button" data-save-filter>收藏目前篩選</button><span class="note" data-filter-status role="status"></span>' + '<p><a href="report.html" data-report-entry>用已納入的中古成交產生報告</a> <span class="note">先在下方按「納入」，再填寫本案。</span></p>' + tf.exportView() + tf.subjectView(a, 'resale', B.subject, tags, B.subjectN) + (a.length ? tf.table(a.slice(0, B.listN), 'resale', tags) + '<details><summary>原有成交明細</summary>' + h + '</details>' + more : h); tf.bind(el, B, function () { B.listN = 60; redraw(); }); tf.bindSubject(el, B, redraw); tf.bindCases(el); tf.bindExport(el); el.querySelector('[data-save-filter]').onclick = function () { var ok=window.Favorites.saveFilter({kind:'resale',districtCode:place.d.f,buildingId:b.id,name:place.c.n+place.d.n+' '+b.a,excludeSpecial:B.excl,filters:B.filters,similarity:B.subject ? {area:B.subject.area,parking:B.subject.parking} : null}); el.querySelector('[data-filter-status]').textContent=ok ? '已收藏篩選條件；本案開價不會儲存。' : '瀏覽器儲存不可用。'; }; var m = document.getElementById('lm'); if (m) m.onclick = function () { B.listN += 60; redraw(); };
+    h += '<p class="note info-note">單價＝（總價－車位價）÷（建物面積－車位面積），已換算為萬/坪。總價含車位。</p>';
+    el.innerHTML = tf.render(rows, 'resale', B.filters, b.r.length) + '<button type="button" data-save-filter>收藏目前篩選</button><span class="note" data-filter-status role="status"></span>' + '<p><a href="report.html" data-report-entry>製作報告</a></p>' + tf.exportView() + tf.subjectView(a, 'resale', B.subject, tags, B.subjectN) + (a.length ? tf.table(a.slice(0, B.listN), 'resale', tags) + '<details><summary>原有成交明細</summary>' + h + '</details>' + more : h); tf.bind(el, B, function () { B.listN = 60; redraw(); }); tf.bindSubject(el, B, redraw); tf.bindCases(el); tf.bindExport(el); el.querySelector('[data-save-filter]').onclick = function () { var ok=window.Favorites.saveFilter({kind:'resale',districtCode:place.d.f,buildingId:b.id,name:place.c.n+place.d.n+' '+b.a,excludeSpecial:B.excl,filters:B.filters,similarity:B.subject ? {area:B.subject.area,parking:B.subject.parking} : null}); el.querySelector('[data-filter-status]').textContent=ok ? '已收藏篩選條件；本案開價不會儲存。' : '瀏覽器儲存不可用。'; }; var m = document.getElementById('lm'); if (m) m.onclick = function () { B.listN += 60; redraw(); };
   }
   function pairBlock(title, sub, list) {
     var p = P(); if (!list.length) return '';
@@ -315,7 +319,7 @@
     var p = P(), fl = {}; b.r.forEach(function (r) { Object.keys(FN).forEach(function (k) { if (r[8] & k) fl[k] = (fl[k] || 0) + 1; }); });
     var h = '<h3 style="font-size:16px;margin:4px 0">這棟被標記的交易</h3>';
     var ks = Object.keys(fl); h += ks.length ? '<p>' + ks.map(function (k) { return '<span class="tag' + ((k & INFO) ? '' : ' flag') + '">' + FN[k] + ' ' + fl[k] + '</span>'; }).join('') + '</p>' : '<p class="note">沒有被標記的交易。</p>';
-    h += '<h3 style="font-size:16px;margin:12px 0 4px">怎麼算</h3><ul class="note"><li>只列住宅（大樓、華廈、公寓、透天、套房）的「房地」買賣；土地、車位、店面、廠辦不列入。</li><li>「排除特殊交易」會排除：親友與配偶間、預售屋分件登記、協議價購、政府標售、地清與繼承標售、含公共設施保留地、畸零地或都更、農舍、含租約、地上權、債權債務、單價缺漏。增建、含裝潢、毛胚只提醒，不排除。</li><li>以「門牌號」當同一棟建築。同一棟若有多個門牌號，會被拆成多筆；大型社區可能分成好幾個門牌。</li><li>轉手配對：同棟、同樓層、同面積、同格局，且前後相隔 45 天以上，兩筆都不是特殊交易，才算一組。</li></ul>';
+    h += '<div class="info-note"><h3 style="font-size:16px;margin:12px 0 4px">怎麼算</h3><ul class="note"><li>只列住宅（大樓、華廈、公寓、透天、套房）的「房地」買賣；土地、車位、店面、廠辦不列入。</li><li>「排除特殊交易」會排除：親友與配偶間、預售屋分件登記、協議價購、政府標售、地清與繼承標售、含公共設施保留地、畸零地或都更、農舍、含租約、地上權、債權債務、單價缺漏。增建、含裝潢、毛胚只提醒，不排除。</li><li>以「門牌號」當同一棟建築。同一棟若有多個門牌號，會被拆成多筆；大型社區可能分成好幾個門牌。</li><li>轉手配對：同棟、同樓層、同面積、同格局，且前後相隔 45 天以上，兩筆都不是特殊交易，才算一組。</li></ul></div>';
     el.innerHTML = h;
   }
 
@@ -336,5 +340,5 @@
     P().$app.innerHTML = '<p class="loading">載入中古屋資料…</p>';
     P().fetchJSON('data/r/index.json').then(function (d) { R.idx = d; d.counties.forEach(function (c) { c.d.forEach(function (district) { R.districts[district.f] = {c:c,d:district}; }); }); loadCompare(); if (location.hash.replace(/^#/, '') === h) route(h); }).catch(err);
   }
-  window.PSR = { seg: seg, route: ensure, search:function(q){R.searchQ=q;R.searchCounty='';R.searchAge='all';R.searchShown=40;} };
+  window.PSR = { seg: seg, route: ensure, search:function(q){R.openSingle=true;R.searchQ=q;R.searchCounty='';R.searchAge='all';R.searchShown=40;} };
 })();

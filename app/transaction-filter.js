@@ -64,10 +64,10 @@
     }
     return Object.keys(caseStore).filter(function (key) { return !caseStore[key].snapshot; });
   }
-  function exportView() { return '<div class="case-export"><button type="button" data-export-json>下載案例 JSON</button><p class="note" data-export-status aria-live="polite"></p></div>'; }
+  function exportView() { return '<div class="case-export"><button type="button" data-export-json>匯出案例</button><p class="note" data-export-status aria-live="polite"></p></div>'; }
   function bindExport(el) {
     var button = el.querySelector('[data-export-json]'), status = el.querySelector('[data-export-status]');
-    function refresh() { var keys = Object.keys(caseStore), missing = keys.filter(function (k) { return !caseStore[k].snapshot; }).length, incomplete = keys.filter(function (k) { return window.DataQuality.snapshotHasMissing(caseStore[k].snapshot); }).length; status.textContent = '目前 ' + keys.length + ' 筆註記。' + (missing ? '其中 ' + missing + ' 筆為舊版註記；下載時會嘗試從目前資料補齊快照。' : '下載包含所有已註記案例及原始資料快照。') + (incomplete ? '其中 ' + incomplete + ' 筆來源可能缺字，請核對官方資料。' : ''); }
+    function refresh() { var keys = Object.keys(caseStore), missing = keys.filter(function (k) { return !caseStore[k].snapshot; }).length, incomplete = keys.filter(function (k) { return window.DataQuality.snapshotHasMissing(caseStore[k].snapshot); }).length; status.textContent = (missing ? missing + ' 筆舊版註記缺快照，匯出時補齊。' : '') + (incomplete ? incomplete + ' 筆來源可能缺字，請核對。' : ''); }
     button.onclick = async function () {
       var exportContext = currentContext, keys = Object.keys(caseStore); if (!keys.length) { status.textContent = '尚無註記案例，請先逐筆納入、排除或填寫原因。'; return; }
       if (keys.some(function (k) { return !caseStore[k].snapshot; })) {
@@ -87,7 +87,7 @@
     var key = caseKey(r, kind); if (!key) return '交易識別資料不足，無法安全註記';
     var item = caseStore[key] || { status:'', reason:'' }, name = prefix + '-' + i, candidate = snapshot(r, kind, prefix, context);
     if (candidate) { viewSnapshots[key + '|' + prefix] = candidate; if (caseStore[key] && !item.snapshot) { candidate.query = {kind:kind, originalSelectionContextAvailable:false, recoveredFrom:(context || currentContext).query}; item.snapshot = candidate; persistCases(); } }
-    return '<div class="case-control" data-case-key="' + esc(key) + '" data-case-origin="' + prefix + '"><fieldset><legend class="sr-only">本筆納入或排除</legend><label><input type="radio" name="' + name + '" value="included" data-case-status' + (item.status === 'included' ? ' checked' : '') + '>納入</label><label><input type="radio" name="' + name + '" value="excluded" data-case-status' + (item.status === 'excluded' ? ' checked' : '') + '>排除</label></fieldset><label>原因<input type="text" maxlength="300" data-case-reason value="' + esc(item.reason) + '"></label><button type="button" data-case-favorite aria-pressed="' + !!item.favorite + '">' + (item.favorite ? '已收藏案例' : '收藏案例') + '</button> <button type="button" data-case-clear>清除註記</button></div>';
+    return '<div class="case-control" data-case-key="' + esc(key) + '" data-case-origin="' + prefix + '"><button type="button" class="case-toggle" data-case-toggle aria-pressed="'+(item.status==='included')+'" aria-label="'+(item.status==='included'?'取消納入':'納入成交')+'">'+(item.status==='included'?'✓':'＋')+'</button><span class="case-state">'+(item.status==='excluded'?'已排除':item.favorite?'已收藏':'')+'</span><details class="case-more"><summary>更多</summary><fieldset><legend class="sr-only">本筆納入或排除</legend><label><input type="radio" name="' + name + '" value="included" data-case-status' + (item.status === 'included' ? ' checked' : '') + '>納入</label><label><input type="radio" name="' + name + '" value="excluded" data-case-status' + (item.status === 'excluded' ? ' checked' : '') + '>排除</label></fieldset><label>原因<input type="text" maxlength="300" data-case-reason value="' + esc(item.reason) + '"></label><button type="button" data-case-favorite aria-pressed="' + !!item.favorite + '">' + (item.favorite ? '已收藏案例' : '收藏案例') + '</button> <button type="button" data-case-clear>清除註記</button></details></div>';
   }
   function bindCases(el) {
     function sync(key) {
@@ -97,17 +97,20 @@
         box.querySelectorAll('[data-case-status]').forEach(function (radio) { radio.checked = radio.value === item.status; });
         var reason = box.querySelector('[data-case-reason]'); if (reason !== document.activeElement) reason.value = item.reason;
         var favorite = box.querySelector('[data-case-favorite]'); favorite.setAttribute('aria-pressed', !!item.favorite); favorite.textContent = item.favorite ? '已收藏案例' : '收藏案例';
+        var toggle=box.querySelector('[data-case-toggle]');toggle.setAttribute('aria-pressed',item.status==='included');toggle.setAttribute('aria-label',item.status==='included'?'取消納入':'納入成交');toggle.textContent=item.status==='included'?'✓':'＋';
+        box.querySelector('.case-state').textContent=item.status==='excluded'?'已排除':item.favorite?'已收藏':'';
       });
     }
     function save(key, patch, origin) {
       var item = caseStore[key] || { status:'', reason:'' }; Object.keys(patch).forEach(function (k) { item[k] = patch[k]; });
       if (!item.status && !item.reason && !item.favorite) delete caseStore[key]; else { if (!item.snapshot && viewSnapshots[key + '|' + origin]) item.snapshot = viewSnapshots[key + '|' + origin]; caseStore[key] = item; }
       persistCases(); el.dispatchEvent(new Event('casechange'));
-      el.querySelectorAll('.case-storage').forEach(function (notice) { notice.textContent = storageOK ? '納入／排除與原因只存此瀏覽器；清除瀏覽器資料可能遺失。' : '瀏覽器儲存不可用，註記僅保留在目前頁面，重新整理會遺失。'; });
+      el.querySelectorAll('.case-storage').forEach(function (notice) { notice.textContent = storageOK ? '' : '瀏覽器儲存不可用，註記僅保留在目前頁面，重新整理會遺失。'; });
       sync(key);
     }
     el.addEventListener('change', function (event) { var target = event.target, box = target.closest('[data-case-key]'); if (box && target.hasAttribute('data-case-status')) save(box.getAttribute('data-case-key'), { status:target.value }, box.getAttribute('data-case-origin')); });
     el.addEventListener('input', function (event) { var target = event.target, box = target.closest('[data-case-key]'); if (box && target.hasAttribute('data-case-reason')) save(box.getAttribute('data-case-key'), { reason:target.value }, box.getAttribute('data-case-origin')); });
+    el.addEventListener('click',function(event){var toggle=event.target.closest('[data-case-toggle]');if(!toggle)return;event.preventDefault();var box=toggle.closest('[data-case-key]'),key=box.dataset.caseKey;save(key,{status:caseStore[key]&&caseStore[key].status==='included'?'':'included'},box.dataset.caseOrigin);});
     el.addEventListener('click', function (event) { var target = event.target, box = target.closest('[data-case-key]'); if (box && target.hasAttribute('data-case-favorite')) { event.preventDefault(); var key = box.getAttribute('data-case-key'); save(key, {favorite:!(caseStore[key] && caseStore[key].favorite)}, box.getAttribute('data-case-origin')); } else if (box && target.hasAttribute('data-case-clear')) { event.preventDefault(); save(box.getAttribute('data-case-key'), { status:'', reason:'' }, box.getAttribute('data-case-origin')); } });
   }
   function attributes(r, kind) {
@@ -130,7 +133,7 @@
     function choices(key) { return Array.from(new Set(attrs.map(function (x) { return x[key]; }).filter(Boolean))).sort().map(function (x) { return [x,x]; }); }
     var count = filtered(rows, kind, values).length;
     return '<form class="transaction-filters"><details' + (Object.keys(values).length ? ' open' : '') + '><summary>篩選逐筆成交</summary><div class="filter-grid">' +
-      input('from','成交日（起）','date') + input('to','成交日（迄）','date') + input('areaMin','坪數（最小）','number','0.1') + input('areaMax','坪數（最大）','number','0.1') + input('floorMin','樓層（最低）','number','1') + input('floorMax','樓層（最高）','number','1') + input('ageMin','成交時屋齡（最小）','number','1') + input('ageMax','成交時屋齡（最大）','number','1') + options('type','建物型態',choices('type')) + options('layout','格局（房／廳／衛）',choices('layout')) + options('parking','車位', [['yes','有車位'],['no','無車位'],['unknown','不詳']]) + '</div><div class="filter-actions"><button type="submit">套用篩選</button><button type="button" data-reset-filters>清除條件</button></div><p class="note">坪數為不含車位面積；屋齡以成交年份減完工年份概估。欄位缺漏不會符合數值條件；預售屋多未提供完工年份。車位依交易標的判斷，其他標示不詳。</p></details><p class="note filter-count">原始 ' + sourceTotal + ' 筆；既有特殊交易及房型條件後 ' + rows.length + ' 筆；逐筆篩選後 ' + count + ' 筆。篩選僅影響成交明細。</p></form>';
+      input('from','成交日（起）','date') + input('to','成交日（迄）','date') + input('areaMin','坪數（最小）','number','0.1') + input('areaMax','坪數（最大）','number','0.1') + input('floorMin','樓層（最低）','number','1') + input('floorMax','樓層（最高）','number','1') + input('ageMin','成交時屋齡（最小）','number','1') + input('ageMax','成交時屋齡（最大）','number','1') + options('type','建物型態',choices('type')) + options('layout','格局（房／廳／衛）',choices('layout')) + options('parking','車位', [['yes','有車位'],['no','無車位'],['unknown','不詳']]) + '</div><div class="filter-actions"><button type="submit">套用篩選</button><button type="button" data-reset-filters>清除條件</button></div><p class="note info-note">坪數為不含車位面積；屋齡以成交年份減完工年份概估。欄位缺漏不會符合數值條件；預售屋多未提供完工年份。車位依交易標的判斷，其他標示不詳。</p></details><p class="note info-note">原始 ' + sourceTotal + ' 筆；既有特殊交易及房型條件後 ' + rows.length + ' 筆；逐筆篩選後 ' + count + ' 筆。篩選僅影響成交明細。匯出案例包含所有已註記案例及原始資料快照。</p><p class="note filter-count">' + count + ' 筆</p></form>';
   }
   function table(rows, kind, flagTags, buttonAttr) {
     var pre = kind === 'pre';
@@ -144,7 +147,7 @@
       var note = pre ? r[11] : r[9];
       return '<tr><td>' + date(x.date) + '</td><td>' + number(pre ? r[4] : r[2], ' 萬') + '</td><td>' + number(pre ? r[5] : r[3], ' 萬/坪') + '</td><td>' + (x.floor == null ? '不詳或整棟' : esc(x.floor) + ' 樓') + '</td><td>' + (x.age == null ? '不詳' : '約 ' + x.age + ' 年') + '</td><td>' + number(x.area, ' 坪') + '</td><td>' + esc(parking) + '</td><td>' + flags + (note ? '<br>備註（節錄）：' + esc(note) : '') + ' ' + window.DataQuality.tag(window.DataQuality.rowHasMissing(r,kind)) + '</td><td>' + caseControl(r, kind, buttonAttr ? 'similar' : 'main', i) + '</td>' + (pre ? '<td><button type="button" ' + (buttonAttr || 'data-table-row') + '="' + i + '">查看細節</button></td>' : '') + '</tr>';
     }).join('');
-    return h + '</tbody></table></div><p class="note case-storage">' + (storageOK ? '納入／排除與原因只存此瀏覽器；清除瀏覽器資料可能遺失。' : '瀏覽器儲存不可用，註記僅保留在目前頁面，重新整理會遺失。') + '</p><p class="note">總價含車位；單價及坪數不含車位。成交時屋齡按完工年份估算；車位金額未申報或無法拆分時待確認。特殊條件依資料及現有規則標記。</p>';
+    return h + '</tbody></table></div><p class="note case-storage">' + (storageOK ? '' : '瀏覽器儲存不可用，註記僅保留在目前頁面，重新整理會遺失。') + '</p><p class="note">總價含車位；單價及坪數不含車位。成交時屋齡按完工年份估算；車位金額未申報或無法拆分時待確認。特殊條件依資料及現有規則標記。</p>';
   }
   function similar(rows, kind, subject) {
     if (!subject) return [];
@@ -155,7 +158,7 @@
   }
   function subjectView(rows, kind, subject, tags, limit) {
     var matches = similar(rows, kind, subject), names = { yes:'有車位', no:'無車位', unknown:'不詳', '':'不限定' };
-    var h = '<section class="subject-compare"><details' + (subject ? ' open' : '') + '><summary>本案與相近成交</summary><form class="subject-form"><div class="filter-grid"><label>本案開價（萬）<input name="ask" type="number" min="0.01" step="0.01" required value="' + (subject ? esc(subject.ask) : '') + '"></label><label>本案不含車位坪數<input name="area" type="number" min="0.01" step="0.01" required value="' + (subject ? esc(subject.area) : '') + '"></label><label>車位條件<select name="parking">' + [['','不限定'],['yes','有車位'],['no','無車位'],['unknown','不詳']].map(function (x) { return '<option value="' + x[0] + '"' + (subject && subject.parking === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label></div><div class="filter-actions"><button type="submit">查看相近成交</button><button type="button" data-reset-subject>清除本案</button></div></form><p class="note">資料只留在目前瀏覽器頁面，不上傳、不放網址；關閉或重新整理頁面後清除。相近條件為本案坪數上下 20%，車位依選擇篩選，並沿用目前明細篩選；僅供人工比較，不提供估價或合理價結論。</p>';
+    var h = '<section class="subject-compare"><details' + (subject ? ' open' : '') + '><summary>本案與相近成交</summary><form class="subject-form"><div class="filter-grid"><label>本案開價（萬）<input name="ask" type="number" min="0.01" step="0.01" required value="' + (subject ? esc(subject.ask) : '') + '"></label><label>本案不含車位坪數<input name="area" type="number" min="0.01" step="0.01" required value="' + (subject ? esc(subject.area) : '') + '"></label><label>車位條件<select name="parking">' + [['','不限定'],['yes','有車位'],['no','無車位'],['unknown','不詳']].map(function (x) { return '<option value="' + x[0] + '"' + (subject && subject.parking === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label></div><div class="filter-actions"><button type="submit">查看相近成交</button><button type="button" data-reset-subject>清除本案</button></div></form><p class="note estimate-notice">僅供比較，非估價。</p><p class="note info-note">資料只留在目前瀏覽器頁面，不上傳、不放網址；關閉或重新整理頁面後清除。相近條件為本案坪數上下 20%，車位依選擇篩選，並沿用目前明細篩選；僅供人工比較，不提供估價或合理價結論。</p>';
     if (subject) {
       h += '<div class="subject-summary"><strong>' + (subject.ask == null ? '本案開價未提供（不儲存）' : '本案開價 ' + esc(subject.ask) + ' 萬') + '</strong>｜不含車位 ' + esc(subject.area) + ' 坪｜車位：' + names[subject.parking] + '｜單價與車位拆分：待確認</div><p class="note">相近成交 ' + matches.length + ' 筆；坪數 ' + (subject.area * 0.8).toFixed(2) + '～' + (subject.area * 1.2).toFixed(2) + ' 坪。</p>';
       h += matches.length ? table(matches.slice(0, limit || 50), kind, tags, 'data-similar-row') + (matches.length > (limit || 50) ? '<button type="button" class="more" data-more-similar>再顯示 50 筆相近成交</button>' : '') : '<p class="note">目前條件下資料期間內沒有符合的成交；不代表未售出或沒有價值。可放寬逐筆或車位條件。</p>';

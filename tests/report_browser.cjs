@@ -43,7 +43,7 @@ async function run() {
   try {
     browser = await chromium.launch();
     const base = 'http://127.0.0.1:' + server.address().port;
-    for (const width of [375,1440]) {
+    for (const width of [375,1280]) {
       const context = await browser.newContext({viewport:{width,height:900}});
       const page = await context.newPage(), errors=[], outgoing=[];
       page.on('pageerror',e=>errors.push(e.message));
@@ -123,7 +123,7 @@ async function run() {
       assert.equal(await page.locator('[name=confirm]').isDisabled(),true);
       assert.match(await page.locator('.range').innerText(),/少於 3 筆/);
       await page.evaluate(()=>{localStorage.setItem('ps_case_notes_v1','{}');window.dispatchEvent(new StorageEvent('storage',{key:'ps_case_notes_v1'}));});
-      await page.waitForFunction(()=>document.querySelector('#picked').textContent.includes('尚未選成交'));
+      await page.waitForFunction(()=>document.querySelector('#eligibility').textContent==='樣本 0 筆，不足 3 筆。');
       assert.equal(await page.locator('[name=confirm]').isDisabled(),true);
       assert.doesNotMatch(await page.locator('#deck').innerText(),/建議出價每坪/);
       assert.deepEqual(errors,[]); assert.deepEqual(outgoing,[]);

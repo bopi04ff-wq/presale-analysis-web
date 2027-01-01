@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'../app');
 const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!p.startsWith(root+path.sep))return res.writeHead(403).end();fs.readFile(p,(e,b)=>{if(e)return res.writeHead(404).end();res.writeHead(200,{'Content-Type':{'.js':'text/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.json':'application/json'}[path.extname(p)]||'application/octet-stream'}).end(b);});});
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch();try{
  const base='http://127.0.0.1:'+server.address().port;
- for(const width of [375,1440]){
+ for(const width of [375,1280]){
   const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage(),outgoing=[],errors=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base))outgoing.push(r.url());});
   await page.route('https://wmts.nlsc.gov.tw/**',r=>r.abort());
@@ -37,7 +37,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   await page.locator('#geo-lat').fill('25.03');await page.locator('#geo-lon').fill('121.54');await page.locator('#geo-set').click();
   await page.emulateMedia({media:'print'});
   const clippedCards=await page.locator('.life-page').evaluateAll(ps=>ps.flatMap((p,i)=>{const footer=p.querySelector('.foot').getBoundingClientRect();return [...p.querySelectorAll('.life-card,.life-place')].filter(e=>e.getBoundingClientRect().bottom>footer.top-15).map(e=>[i,e.className]);}));assert.deepEqual(clippedCards,[],'all facility cards must fit above footer');
-  if(process.env.REPORT_MAP_EVIDENCE_DIR){const out=path.resolve(process.env.REPORT_MAP_EVIDENCE_DIR),repo=path.resolve(__dirname,'..');assert(out!==repo && !out.startsWith(repo+path.sep));fs.mkdirSync(out,{recursive:true});await page.locator('.life-page').first().screenshot({path:path.join(out,'dense-life-'+width+'.png')});if(width===1440)await page.pdf({path:path.join(out,'dense-taipei.pdf'),preferCSSPageSize:true,printBackground:true});}
+  if(process.env.REPORT_MAP_EVIDENCE_DIR){const out=path.resolve(process.env.REPORT_MAP_EVIDENCE_DIR),repo=path.resolve(__dirname,'..');assert(out!==repo && !out.startsWith(repo+path.sep));fs.mkdirSync(out,{recursive:true});await page.locator('.life-page').first().screenshot({path:path.join(out,'dense-life-'+width+'.png')});if(width===1280)await page.pdf({path:path.join(out,'dense-taipei.pdf'),preferCSSPageSize:true,printBackground:true});}
   await page.emulateMedia({media:'screen'});
   await page.route('**/report-data/addresses.json',r=>r.fulfill({json:[{county:'新竹市',district:'東區',file:'synthetic.json'}]}));
   await page.route('**/report-data/synthetic.json',async r=>{await new Promise(resolve=>setTimeout(resolve,200));return r.fulfill({json:{source:{name:'合成開放門牌',date:'2027-01-01'},rows:[['新竹市東區合成路10號',24.8,121]]}});});
@@ -58,7 +58,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   assert.deepEqual(errors,[]);await context.close();console.log('PASS map '+width+'px: point input/click, address invalidation, missing coordinates, failed tiles, print, privacy');
  }
  // Distribution numbers, same-house grouping, source escaping and loaded tile rendering.
- const context=await browser.newContext({viewport:{width:1440,height:1000}}),page=await context.newPage();
+ const context=await browser.newContext({viewport:{width:1280,height:1000}}),page=await context.newPage();
  const code='d_0123456789abcdef',buildings=Array.from({length:23},(_,i)=>({id:'b'+i,a:'合成路'+(i+1)+'號',ty:'公寓',r:[[20261201,2,1500,50,30,'3/2/1',0,76,0,'','二層','公寓','',['115S3','x','s'+i],['合成市合成區合成路'+(i+1)+'號','15000000','150000','99','0','0','','','公寓','二層','0760101','房地']]]}));
  buildings[0].r.push([...buildings[0].r[0]]);
  const notes={a:{status:'included',snapshot:{identity:{kind:'resale'},query:{county:'合成市',district:'合成區',districtCode:code,buildingId:'b0',building:'合成路1號'},source:{built:'2027-01-01'},transaction:{address:'合成市合成區合成路1號',date:'2026-12-01',unitPriceManPerPing:50,netAreaPing:30,buildingType:'公寓',floor:'二層'}}}};

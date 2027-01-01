@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../app');
 const server=http.createServer((req,res)=>{let p=path.resolve(root,'.'+new URL(req.url,'http://local').pathname);if(p===root)p=path.join(root,'index.html');if(!p.startsWith(root+path.sep))return res.writeHead(403).end();fs.readFile(p,(e,b)=>e?res.writeHead(404).end():res.writeHead(200,{'Content-Type':{'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.json':'application/json'}[path.extname(p)]||'application/octet-stream'}).end(b));});
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch(),failures=[];try{for(const width of [375,1440]){const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage(),base='http://127.0.0.1:'+server.address().port;
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch(),failures=[];try{for(const width of [375,1280]){const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage(),base='http://127.0.0.1:'+server.address().port;
 await context.route('https://**',r=>r.abort());
 await page.goto(base+'/report.html');await page.locator('[name=address]').fill('合成市合成區合成路1號');await page.locator('[name=rentEnabled]').check();await page.reload();
 try{assert.equal(await page.locator('[name=rentEnabled]').isChecked(),true);console.log('PASS rental checkbox persistence '+width);}catch(e){failures.push('rental checkbox persistence '+width);}

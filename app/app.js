@@ -19,6 +19,7 @@
     var el = document.getElementById('dataTimes');
     function date(value) { return /^\d{8}$/.test(String(value || '')) ? ds(value) : '未提供'; }
     el.textContent = '資料產製日：' + (meta.built || '未提供') + '｜資料涵蓋交易期間（含特殊交易）：' + date(meta.date_min) + ' 至 ' + date(meta.date_max) + '｜' + label + '最近一筆成交日（含特殊交易，' + (cancelTracked === false ? '解約未辨識' : '排除已標記解約') + '）：' + date(latest) + '。最近月份的登錄可能尚未完整。';
+    el.innerHTML = '<details class="page-help"><summary>資料說明</summary><p>'+esc(el.textContent)+'</p></details>';
     el.hidden = false;
   }
   function ml(m) { var s = String(m); return s.slice(0, 4) + '/' + s.slice(4, 6); }
@@ -152,9 +153,14 @@
   /* ---------- 首頁 ---------- */
   function landing() {
     document.getElementById('dataTimes').hidden=true;document.getElementById('resaleNotice').hidden=true;
-    $app.innerHTML='<section class="home-hero"><p class="eyebrow">實價行情簿</p><h1>這個地址，成交多少？</h1><p>查行情、選成交，做成自己的分析書。</p><form id="home-search"><label for="home-query">地址或路名</label><div class="home-search-row"><input id="home-query" type="search" maxlength="60" required placeholder="輸入縣市、地址或路名" autocomplete="off"><button>查行情</button></div></form><p class="home-guide">1 查行情　→　2 選成交　→　3 出報告</p></section><nav class="home-shortcuts" aria-label="快速開始"><a href="#pre"><b>預售建案</b><span>查建案與比較</span></a><a href="#favorites"><b>我的收藏</b><span>繼續整理與備份</span></a><a href="report.html"><b>製作報告</b><span>從門牌開始</span></a></nav>';
-    document.getElementById('home-search').onsubmit=function(e){e.preventDefault();var input=document.getElementById('home-query'),q=input.value.trim();input.setCustomValidity(q?'':'請輸入地址或路名，再查行情。');if(!input.reportValidity())return;window.PSR.search(q);location.hash='r';};
+    var kind='resale',history=window.SearchHistory.read();
+    $app.innerHTML='<section class="home-hero"><h1>今天要查哪一間？</h1><form id="home-search"><label class="sr-only" for="home-query">地址、路名或建案</label><div class="home-search-row"><input id="home-query" type="search" maxlength="60" placeholder="輸入地址或路名" autocomplete="off"><button>查行情</button></div></form><div class="home-mode" role="group" aria-label="查詢類型"><button type="button" data-home-kind="resale" aria-pressed="true">中古屋</button><button type="button" data-home-kind="pre" aria-pressed="false">預售屋</button></div></section>'+(history.length?'<section id="recent-searches" class="recent-searches"><div class="recent-head"><h2>最近查過</h2><button id="recent-clear" type="button">清除紀錄</button></div><ul>'+history.map((x,i)=>'<li><button type="button" data-recent="'+i+'"><b>'+esc(x.q)+'</b><small>'+(x.kind==='pre'?'預售屋':'中古屋')+'</small></button></li>').join('')+'</ul><p class="note" id="recent-status" role="status"></p></section>':'')+'<nav class="home-shortcuts" aria-label="快速開始"><a href="report.html"><div><b>做一份分析書給屋主</b><span>4 步驟完成</span></div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a></nav>';
+    function search(q,k){if(k==='pre'){S.q=q;S.shown=40;location.hash='pre';}else{window.PSR.search(q);location.hash='r';}}
+    document.getElementById('home-search').onsubmit=function(e){e.preventDefault();var input=document.getElementById('home-query'),q=input.value.trim();search(q,kind);};
     document.getElementById('home-query').oninput=function(e){e.target.setCustomValidity('');};
+    $app.querySelectorAll('[data-home-kind]').forEach(function(b){b.onclick=function(){kind=b.dataset.homeKind;$app.querySelectorAll('[data-home-kind]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));document.getElementById('home-query').placeholder=kind==='pre'?'輸入建案名稱、區域或路名':'輸入地址或路名';};});
+    $app.querySelectorAll('[data-recent]').forEach(function(b){b.onclick=function(){var item=history[Number(b.dataset.recent)];search(item.q,item.kind);};});
+    var clear=document.getElementById('recent-clear');if(clear)clear.onclick=function(){if(window.SearchHistory.clear())document.getElementById('recent-searches').remove();else document.getElementById('recent-status').textContent='瀏覽器無法清除紀錄，請檢查儲存設定後再試。';};
   }
   function listFiltered() {
     var q = S.q.trim().toLowerCase();
@@ -184,6 +190,7 @@
   }
   function drawList() {
     var a = listFiltered(), el = document.getElementById('list'); if (!el) return;
+    if(a.length && S.q.trim())window.SearchHistory.add(S.q,'pre');
     document.getElementById('cnt').textContent = '符合 ' + n0(a.length) + ' 個建案';
     el.innerHTML = a.slice(0, S.shown).map(function (p) {
       var on = S.cmp.indexOf(p.id) >= 0;
@@ -224,7 +231,7 @@
     var P = S.proj, f = filt(rows, P), vals = f.map(function (r) { return r[5]; }).filter(function (v) { return v != null; });
     var eligible = filt(rows, { excl: false, room: P.room }), counts = unitCounts(eligible, 5, 10, MASK, P.excl, false);
     var tot = f.map(function (r) { return r[4]; }), on = S.cmp.indexOf(p.id) >= 0;
-    var h = '<a class="back" href="#pre">← 回建案列表</a><div class="phead"><h1>' + esc(p.n) + '</h1><div class="muted small">' + esc(p.cn + ' ' + p.d) + ' · ' + esc(p.a) + '</div><div>' + (p.mrt ? '<span class="tag mrt">本區有捷運站</span>' : '') + '<span class="tag">成交 ' + ds(p.lo) + ' ～ ' + ds(p.hi) + '</span> <button class="cmpbtn" id="cmpThis" aria-pressed="' + on + '">' + (on ? '已加入比較' : '＋加入比較') + '</button> <button class="cmpbtn" id="favProject" aria-pressed="' + window.Favorites.hasProject(p.id) + '">' + (window.Favorites.hasProject(p.id) ? '已收藏建案' : '收藏建案') + '</button><span id="favorite-status" class="note" role="status"></span></div></div>';
+    var h = '<a class="back" href="#pre">← 回建案列表</a><div class="phead"><h1>' + esc(p.n) + '</h1><div class="muted small">' + esc(p.cn + ' ' + p.d) + ' · ' + esc(p.a) + '</div><div>' + (p.mrt ? '<span class="tag mrt">本區有捷運站</span>' : '') + '<span class="tag info-note">成交 ' + ds(p.lo) + ' ～ ' + ds(p.hi) + '</span> <button class="cmpbtn" id="cmpThis" aria-pressed="' + on + '">' + (on ? '已加入比較' : '＋加入比較') + '</button> <button class="cmpbtn" id="favProject" aria-pressed="' + window.Favorites.hasProject(p.id) + '">' + (window.Favorites.hasProject(p.id) ? '已收藏建案' : '收藏建案') + '</button><span id="favorite-status" class="note" role="status"></span></div></div>';
     h += window.DataQuality.notice(window.DataQuality.hasMissing(p.n,p.a,p.cn,p.d) || rows.some(function (r) { return window.DataQuality.rowHasMissing(r,'pre'); }));
     h += '<div class="tiles"><div class="tile"><div class="k">單價中位數</div><div class="v">' + n1(median(vals)) + ' <small>萬/坪</small></div></div><div class="tile"><div class="k">單價 P10～P90</div><div class="v" style="font-size:16px">' + n1(quant(vals, .1)) + '～' + n1(quant(vals, .9)) + '</div></div>' +
       '<div class="tile"><div class="k">總價中位數</div><div class="v">' + n0(median(tot)) + ' <small>萬</small></div></div><div class="tile"><div class="k">單價計入／符合房型</div><div class="v">' + n0(counts.included) + ' <small>／ ' + n0(counts.total) + '</small></div></div></div>';
@@ -333,9 +340,9 @@
     var cnt = {}; rows.forEach(function (r) { Object.keys(FLAGNAME).forEach(function (k) { if (r[10] & k) cnt[k] = (cnt[k] || 0) + 1; }); });
     var h = '<div class="prose"><h3>這個建案的特殊交易</h3><p>共 ' + n0(rows.length) + ' 筆，其中計入行情 ' + n0(rows.filter(function (r) { return !(r[10] & MASK); }).length) + ' 筆。</p>';
     h += Object.keys(cnt).length ? '<p>' + Object.keys(cnt).map(function (k) { return '<span class="tag' + (k < 512 && k != 4 ? ' flag' : '') + '">' + FLAGNAME[k] + ' ' + cnt[k] + '</span>'; }).join('') + '</p>' : '<p class="muted">沒有被標記的交易。</p>';
-    h += '<h3>怎麼看這些數字</h3><p><b>單價</b>是不含車位的房屋單價，換算成萬元／坪（1 坪＝3.3058 平方公尺）。<b>總價</b>含車位。</p><p><b>特殊交易</b>依登記備註與欄位判斷：備註註明親友或員工等特殊關係、店面、一樓、單賣車位、已申報解約、安置住宅、總價含裝潢家具、建商與地主之間的交易。有申報才看得到，沒申報的無從得知。</p><p><b>中位數</b>比平均數不容易被極端值拉動；每月不到 3 筆時不連線，只畫空心點。</p>';
+    h += '<div class="info-note"><h3>怎麼看這些數字</h3><p><b>單價</b>是不含車位的房屋單價，換算成萬元／坪（1 坪＝3.3058 平方公尺）。<b>總價</b>含車位。</p><p><b>特殊交易</b>依登記備註與欄位判斷：備註註明親友或員工等特殊關係、店面、一樓、單賣車位、已申報解約、安置住宅、總價含裝潢家具、建商與地主之間的交易。有申報才看得到，沒申報的無從得知。</p><p><b>中位數</b>比平均數不容易被極端值拉動；每月不到 3 筆時不連線，只畫空心點。</p>';
     h += '<h3>目前沒有的功能</h3><p><b>轉手賺賠</b>：政府預售屋資料只登錄預售合約，無法可靠辨識轉手，所以不提供。<br><b>捷運步行範圍地圖</b>：資料沒有建案座標，目前只標示「本區有捷運站」，尚不能算步行距離。</p>';
-    h += '<h3>資料範圍</h3><p>實價登錄預售屋交易日 ' + ml(S.meta.months[0]) + ' 至 ' + ml(S.meta.months[S.meta.months.length - 1]) + '，約每 10 天更新，近期月份登錄尚未完整。建案以「縣市＋區＋建案名稱」區分。</p></div>';
+    h += '<h3>資料範圍</h3><p>實價登錄預售屋交易日 ' + ml(S.meta.months[0]) + ' 至 ' + ml(S.meta.months[S.meta.months.length - 1]) + '，約每 10 天更新，近期月份登錄尚未完整。建案以「縣市＋區＋建案名稱」區分。</p></div></div>';
     el.innerHTML = h;
   }
 
@@ -377,12 +384,12 @@
 
   function renderGuide() {
     document.getElementById('tray').hidden = true; document.getElementById('dataTimes').hidden = true; document.getElementById('resaleNotice').hidden = true;
-    $app.innerHTML = '<a class="back" href="#">← 回首頁</a><article class="guide"><h1>新手指南</h1><p class="lede">先找實際成交，再逐筆比較條件。資料只涵蓋指定期間，不能單靠單一數字判斷價格。</p>' +
-      '<h2>第一次使用</h2><ol><li><strong>找資料：</strong><a href="#pre">預售屋</a>搜尋建案；<a href="#r">中古屋</a>搜尋全台路名或門牌，可先選縣市減少載入量，也可先選行政區。沒有搜尋結果不代表未售出。</li>' +
+    $app.innerHTML = '<a class="back" href="#">← 回首頁</a><article class="guide"><h1>新手指南</h1><p class="lede">找成交，比條件；行情僅供參考。</p>' +
+      '<h2>資料來源與授權</h2><p>資料來源：內政部實價登錄，依<a href="https://data.gov.tw/license" target="_blank" rel="noopener">政府資料開放授權條款第 1 版</a>提供；本服務整理結果僅供參考。</p><h2>第一次使用</h2><ol><li><strong>找資料：</strong><a href="#pre">預售屋</a>搜尋建案；<a href="#r">中古屋</a>搜尋全台路名或門牌，可先選縣市減少載入量，也可先選行政區。沒有搜尋結果不代表未售出。</li>' +
       '<li><strong>看期間與筆數：</strong>先看資料涵蓋期間、產製日及最近成交日；最新月份可能尚未完整，樣本少時要更小心。圖表可用方向鍵選月份，或展開數字表。</li>' +
       '<li><strong>逐筆比較：</strong>開啟成交明細，用日期、坪數、樓層、屋齡、型態、格局與車位條件縮小範圍，查看特殊交易標記。</li>' +
       '<li><strong>整理案例：</strong>可填入本案開價與坪數，查看相近成交；逐筆標記納入、排除及原因。開價不會上傳、儲存或放進網址。</li>' +
-      '<li><strong>保存或交接：</strong>下載案例 JSON 給報告工具，或到<a href="#favorites">收藏與備份</a>保存建案、門牌、案例及篩選。備份與案例 JSON 用途不同。</li></ol>' +
+      '<li><strong>保存或交接：</strong>匯出案例給報告工具，或到<a href="#favorites">收藏與備份</a>保存建案、門牌、案例及篩選。備份與案例 JSON 用途不同。</li></ol>' +
       '<h2>常見名詞</h2><dl class="guide-terms">' +
       '<dt>中位數</dt><dd>把數字由小到大排好，取中間位置；例如 10、20、100 的中位數是 20。它不是平均數；樣本組成或筆數改變時，中位數也可能改變。</dd>' +
       '<dt>權狀坪數與不含車位坪數</dt><dd>權狀記載可能包含主建物、附屬建物及共有部分，車位是否合併記載需看個別資料。本工具的不含車位坪數，是建物移轉總面積減車位移轉面積，再換算成坪並四捨五入；與實際權狀或室內使用面積不一定相同。</dd>' +

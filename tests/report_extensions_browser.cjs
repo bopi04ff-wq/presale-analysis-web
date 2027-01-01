@@ -10,7 +10,7 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
  if(url.pathname==='/data/rent/d_0123456789abcdef.json')return res.writeHead(fail?503:200).end(JSON.stringify(rows));
  const p=path.resolve(root,'.'+url.pathname);if(!p.startsWith(root+path.sep))return res.writeHead(403).end();fs.readFile(p,(e,b)=>{if(e)return res.writeHead(404).end();res.writeHead(200,{'Content-Type':{'.js':'text/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.json':'application/json'}[path.extname(p)]||'application/octet-stream'}).end(b);});});
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch();try{
- for(const width of [375,1440]){const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage(),errors=[],outgoing=[];const base='http://127.0.0.1:'+server.address().port;
+ for(const width of [375,1280]){const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage(),errors=[],outgoing=[];const base='http://127.0.0.1:'+server.address().port;
  page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base)&&!r.url().startsWith('blob:')&&!r.url().startsWith('data:'))outgoing.push(r.url());});
  await page.addInitScript(()=>localStorage.setItem('ps_report_subject_v1',JSON.stringify({title:'合成租金驗收',address:'合成市合成區合成路12號',ask:'1980',area:'30',parkArea:'0',parkPrice:'0'})));
  await page.goto(base+'/report.html');assert.equal(await page.locator('.rent-page').count(),0);

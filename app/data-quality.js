@@ -9,6 +9,6 @@
     return (Array.isArray(t.qualityFlags) && t.qualityFlags.indexOf('source_missing_character') >= 0) || hasMissing(t.address,t.unit,t.buildingType,t.floor,q.project,q.building,q.county,q.district);
   }
   function tag(value) { return value ? '<span class="tag missing-tag">資料可能缺字</span>' : ''; }
-  function notice(value) { return value ? '<p class="note missing-notice" role="note">原始資料含「?」等字元，可能有缺字；請查官方登錄或權狀確認，勿自行補字。</p>' : ''; }
+  function notice(value) { return value ? '<p class="note missing-notice" role="note">資料可能缺字，勿自行補字。</p>' : ''; }
   window.DataQuality={hasMissing:hasMissing,rowHasMissing:rowHasMissing,snapshotHasMissing:snapshotHasMissing,tag:tag,notice:notice};
 })();
