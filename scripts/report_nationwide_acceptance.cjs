@@ -1,3 +1,4 @@
+require('../tests/legacy_navigation.cjs');
 // Real-address acceptance: all detailed output must be outside this public repository.
 // node scripts/report_nationwide_acceptance.cjs <external-output-directory>
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');

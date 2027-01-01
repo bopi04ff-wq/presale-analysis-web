@@ -1,3 +1,4 @@
+require('./legacy_navigation.cjs');
 // Synthetic inputs only. Actual data/PDF acceptance artifacts belong outside the repo.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
@@ -16,7 +17,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   await page.locator('#geo-lat').fill('25.12');await page.locator('#geo-lon').fill('121.51');await page.locator('#geo-set').click();
   assert.match(await page.locator('#geo-status').innerText(),/使用者/);
   assert.equal(await page.locator('.subject-page .report-map').count(),1);
-  assert.equal(await page.locator('.life-page').count(),2);
+  assert.equal(await page.locator('.life-page').count(),3);
   await page.waitForFunction(()=>document.querySelector('.life-page').textContent.includes('直線距離'));
   assert.match(await page.locator('#deck').innerText(),/學校不代表學區/);
   assert.doesNotMatch(await page.locator('#deck').innerText(),/步行約|步行生活圈/);
@@ -50,6 +51,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   assert.match(await page.locator('.subject-page').innerText(),/使用者指定/);
   await page.locator('[name=address]').fill('臺北市合成區合成路20號');await page.locator('#geo-set').click();
   await page.emulateMedia({media:'print'});
+  assert.equal(await page.locator('.life-place span,.life-place small,.life-place b').evaluateAll(es=>es.every(e=>parseFloat(getComputedStyle(e).fontSize)>=16)),true);
   const overflow=await page.locator('.page').evaluateAll(ps=>ps.flatMap((p,i)=>{let foot=p.querySelector('.foot').getBoundingClientRect();return [...p.querySelectorAll('.geo-layout,.life-layout,.geo-note,.toc')].filter(e=>e.getBoundingClientRect().bottom>foot.top || e.scrollWidth>e.clientWidth+1).map(e=>[i,e.className]);}));assert.deepEqual(overflow,[]);
   const pdf=await page.pdf({preferCSSPageSize:true,printBackground:true});assert(pdf.length>20000);
   assert(outgoing.every(u=>/^https:\/\/wmts\.nlsc\.gov\.tw\/wmts\/EMAP\/default\/GoogleMapsCompatible\/\d+\/\d+\/\d+$/.test(u)),outgoing.join('\n'));

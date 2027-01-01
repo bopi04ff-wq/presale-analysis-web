@@ -1,3 +1,4 @@
+require('./legacy_navigation.cjs');
 // Exercise real generated data and all public page types before deployment.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -45,7 +46,7 @@ async function run() {
       page.on('response', response => { if (response.url().startsWith(base) && response.status() >= 400) errors.push(response.status() + ' ' + response.url()); });
       await context.route('https://**', route => route.abort());
 
-      await page.goto(base);
+      await page.goto(base+'#pre');
       await page.locator('#q').waitFor();
       await page.locator('#q').fill('不存在的合成搜尋字串xyz');
       await page.locator('.list .note').waitFor();
@@ -53,6 +54,8 @@ async function run() {
       let times = await page.locator('#dataTimes').innerText();
       assert(times.includes(pre.meta.built) && times.includes(formatDate(pre.meta.date_min)) && times.includes(formatDate(pre.meta.date_max)) && times.includes('可能尚未完整'));
       await page.locator('a[href="#guide"]').click();
+      await page.locator('.guide details > summary').first().waitFor();
+      for(const summary of await page.locator('.guide details > summary').all())await summary.click();
       const guide = await page.locator('.guide').innerText();
       for (const term of ['第一次使用','中位數','權狀坪數','車位拆分','特殊交易','轉手價差']) assert(guide.includes(term));
       assert(guide.includes('沒有搜尋結果不代表未售出') && guide.includes('不是實際獲利或損失'));
@@ -484,7 +487,7 @@ async function run() {
       const missingRow = row(2,10,0); missingRow[12]='A?戶'; missingRow[17][0]='測試?路'; missingRow[17][7]='';
       await qualityContext.route('**/data/index.json', route => route.fulfill({json:{...pre,projects:[missingProject]}}));
       await qualityContext.route('**/data/z.json', route => route.fulfill({json:[{id:missingProject.id,rows:[missingRow]}]}));
-      await qp.goto(base); await qp.locator('#q').fill('合成?建案');
+      await qp.goto(base+'#pre'); await qp.locator('#q').fill('合成?建案');
       await qp.locator('.card .missing-tag').waitFor();
       assert((await qp.locator('.card').innerText()).includes('合成?建案'));
       await qp.locator('.card a').click(); await qp.locator('.missing-notice').waitFor();

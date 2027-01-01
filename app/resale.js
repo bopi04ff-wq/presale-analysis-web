@@ -6,7 +6,7 @@
   var INFO = 4096 | 8192 | 16384;   // 只提醒、不排除
   function P() { return window.PS; }
   function seg(cur) {
-    return '<nav class="seg" aria-label="資料類型"><a href="#" ' + (cur === 'pre' ? 'aria-current="page"' : '') + '>預售屋</a><a href="#r" ' + (cur === 'res' ? 'aria-current="page"' : '') + '>中古屋（全台）</a></nav>';
+    return '<nav class="seg" aria-label="資料類型"><a href="#pre" ' + (cur === 'pre' ? 'aria-current="page"' : '') + '>預售屋</a><a href="#r" ' + (cur === 'res' ? 'aria-current="page"' : '') + '>中古屋（全台）</a></nav>';
   }
   function tags(f) {
     var o = ''; Object.keys(FN).forEach(function (k) { if (f & k) o += '<span class="tag' + ((k & INFO) ? '' : ' flag') + '">' + FN[k] + '</span>'; }); return o;
@@ -167,11 +167,11 @@
     var p = P(), m = R.idx.meta, ms = m.months, h = seg('res') + '<h1>中古屋行情：搜尋門牌或選行政區</h1><p class="lede">全台有資料的縣市共 ' + p.n0(m.rows) + ' 筆住宅成屋成交，交易日 ' + p.ml(ms[0]) + ' 起。中古屋登記資料沒有社區名稱，所以依行政區與門牌整理；預售屋首次登記、車位單賣已不計入。</p>';
     h += '<div class="row"><label for="rglobalcounty">搜尋範圍</label><select id="rglobalcounty" aria-label="搜尋縣市"><option value="">全部全台</option>' + R.idx.counties.map(function (c) { return '<option value="' + p.esc(c.c) + '"' + (R.searchCounty === c.c ? ' selected' : '') + '>' + p.esc(c.n) + '</option>'; }).join('') + '</select><select id="rglobalage" aria-label="搜尋屋齡">' + ageOptions(R.searchAge) + '</select></div><p class="note">可先選縣市，只載入該縣市的門牌資料。屋齡依完工年份估算；不詳者可選「屋齡不詳」。門牌僅包含資料期間有成交者。</p><div class="search"><input id="rglobalq" type="search" placeholder="搜尋路名或門牌，如德惠街12號" value="' + p.esc(R.searchQ) + '" aria-label="搜尋路名或門牌"></div><div id="rsearchresults" aria-live="polite"></div><div id="rdistricts">';
     R.idx.counties.forEach(function (c) {
-      h += '<h2 style="font-size:18px;margin:18px 0 6px">' + p.esc(c.n) + '</h2><div class="list">';
+      h += '<details class="county-list"><summary>' + p.esc(c.n) + '</summary><div class="list">';
       c.d.forEach(function (d) {
         h += '<a class="dcard" href="#r-' + d.f + '"><div><div class="nm">' + p.esc(d.n) + '</div><div class="meta">' + p.n0(d.b) + ' 棟建築' + (d.p ? ' · <span class="tag mrt">' + p.n0(d.p) + ' 組轉手</span>' : '') + '</div><div class="meta sample-counts">單價（圖表期間）：' + p.unitCountText(d.sc, FN) + '</div></div><div class="px"><b>' + p.n1(d.m) + '</b> <span>萬/坪</span></div><div class="spark">' + p.spark(d.s, 160, 28) + '</div></a>';
       });
-      h += '</div>';
+      h += '</div></details>';
     });
     p.$app.innerHTML = h + '</div>';
     document.getElementById('rglobalq').addEventListener('input', p.debounce(function (e) { R.searchQ = e.target.value; R.searchShown = 40; drawSearch(); }, 200));
@@ -336,5 +336,5 @@
     P().$app.innerHTML = '<p class="loading">載入中古屋資料…</p>';
     P().fetchJSON('data/r/index.json').then(function (d) { R.idx = d; d.counties.forEach(function (c) { c.d.forEach(function (district) { R.districts[district.f] = {c:c,d:district}; }); }); loadCompare(); if (location.hash.replace(/^#/, '') === h) route(h); }).catch(err);
   }
-  window.PSR = { seg: seg, route: ensure };
+  window.PSR = { seg: seg, route: ensure, search:function(q){R.searchQ=q;R.searchCounty='';R.searchAge='all';R.searchShown=40;} };
 })();

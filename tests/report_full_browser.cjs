@@ -1,0 +1,72 @@
+require('./legacy_navigation.cjs');
+// Real Chromium interactions. Real-address artifacts MUST remain outside the repo.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http');
+const {chromium}=require('playwright');
+const repo=path.resolve(__dirname,'..'),root=path.join(repo,'app');
+const out=path.resolve(process.env.REPORT_FULL_OUTPUT||path.join(os.tmpdir(),'presale-report-full'));
+assert(path.relative(repo,out).startsWith('..'));fs.mkdirSync(out,{recursive:true});
+const read=p=>JSON.parse(fs.readFileSync(path.join(root,'data',p),'utf8'));
+const pre=read('index.json'),resale=read('r/index.json'),project=pre.projects[0],district=resale.counties[0].d[0],buildings=read('r/'+district.f+'.json');
+const building=buildings.find(b=>b.r.filter(r=>!(r[8]&resale.meta.excl)).length>60)||buildings[0];
+const server=http.createServer((req,res)=>{let p=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://local').pathname));if(p===root)p=path.join(root,'index.html');if(!p.startsWith(root+path.sep))return res.writeHead(403).end();fs.readFile(p,(e,b)=>e?res.writeHead(404).end():res.writeHead(200,{'Content-Type':{'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.json':'application/json'}[path.extname(p)]||'application/octet-stream'}).end(b));});
+const results=[];
+async function check(width,id,how,fn){try{await fn();results.push({width,id,how,status:'PASS'});}catch(e){results.push({width,id,how,status:'FAIL',error:e.message});throw e;}finally{fs.writeFileSync(path.join(out,'supplement.json'),JSON.stringify(results,null,2));}}
+async function screen(page,name,width){await page.screenshot({path:path.join(out,name+'-'+width+'.png'),fullPage:true});await page.screenshot({path:path.join(out,name+'-viewport-'+width+'.png')});}
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch();try{
+ const base='http://127.0.0.1:'+server.address().port;
+ for(const width of [375,1440]){
+  const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));await context.route('https://**',r=>r.abort());
+  const c=(id,how,fn)=>check(width,id,how,fn);
+  await page.goto(base+'/index.html#pre');await page.locator('#q').waitFor();await screen(page,'before-home',width);
+  await c('pre-min10','取消／勾選成交十筆門檻，核對來源筆數',async()=>{await page.locator('#min10').uncheck();assert.match(await page.locator('#cnt').innerText(),new RegExp(pre.projects.length.toLocaleString('en-US')));await page.locator('#min10').check();assert.equal(await page.locator('#list .card').count(),Math.min(40,pre.projects.filter(p=>p.t>=10).length));});
+  await c('pre-county','逐一選取縣市並核對符合數量',async()=>{for(const county of pre.meta.counties){await page.locator('#county').selectOption(county.c);const n=pre.projects.filter(p=>p.t>=10&&p.c===county.c).length;assert.match(await page.locator('#cnt').innerText(),new RegExp(n.toLocaleString('en-US')+' 個'));}await page.locator('#county').selectOption('');});
+  const sorts={cnt:(a,b)=>b.t-a.t,hi:(a,b)=>(b.m||0)-(a.m||0),lo:(a,b)=>(a.m==null)-(b.m==null)||(a.m||0)-(b.m||0),new:(a,b)=>b.hi-a.hi};
+  for(const [key,cmp] of Object.entries(sorts))await c('pre-sort-'+key,'選擇排序，核對前四十筆 ID 順序',async()=>{await page.locator('#sort').selectOption(key);assert.deepEqual(await page.locator('#list .card').evaluateAll(es=>es.map(e=>e.dataset.id)),pre.projects.filter(p=>p.t>=10).sort(cmp).slice(0,40).map(p=>p.id));});
+  await c('pre-more','按再顯示四十個，確認實際列數增加',async()=>{await page.locator('#more').click();assert.equal(await page.locator('#list .card').count(),80);});
+  await c('pre-long-search','輸入一千字查無，清空後恢復',async()=>{await page.locator('#q').fill('不存在'.repeat(333));await page.locator('#list .note').waitFor();await page.locator('#q').fill('');await page.locator('#list .card').first().waitFor();});
+  await c('pre-compare-limit','加入四案、第五案提示、比較模式、重整保留及清除',async()=>{for(let i=0;i<4;i++)await page.locator('[data-cmp]').nth(i).click();await page.locator('[data-cmp]').nth(4).click();assert.match(await page.locator('#sheet').innerText(),/4/);await page.locator('#ok').click();await page.locator('#go').click();await page.locator('.cmp-table').waitFor();for(const mode of ['idx','abs']){await page.locator('[data-mode='+mode+']').click();assert.equal(await page.locator('[data-mode='+mode+']').getAttribute('aria-pressed'),'true');}await page.reload();await page.locator('.cmp-table').waitFor();assert.equal(await page.locator('.cmp-table thead th').count(),5);await page.goto(base+'/');await page.locator('#clr').click();await page.goto(base+'/#compare');assert.match(await page.locator('#app').innerText(),/還沒有選建案/);});
+  await page.goto(base+'/#p-'+project.id);await page.locator('#cmpThis').waitFor();await screen(page,'before-presale',width);
+  for(const room of ['all','1','2','3','4'])await c('pre-room-'+room,'點房型並核對已選狀態',async()=>{await page.locator('[data-room="'+room+'"]').click();assert.equal(await page.locator('[data-room="'+room+'"]').getAttribute('aria-pressed'),'true');});
+  await page.locator('[data-room=all]').click();await page.locator('[data-tab=sales]').click();
+  await c('pre-sales-cells','逐棟切換並點有成交格，關閉明細',async()=>{const ds=await page.locator('[data-dong]').evaluateAll(es=>es.map(e=>e.dataset.dong));for(const d of ds)await page.locator('[data-dong]').filter({hasText:d}).first().click();if(await page.locator('[data-k]').count()){await page.locator('[data-k]').first().click();assert(await page.locator('#sheet .box').isVisible());await page.locator('#ok').click();}});
+  for(const kind of ['pre','resale']){
+   await page.goto(base+(kind==='pre'?'/#p-'+project.id:'/#r-'+district.f+'-'+building.id));await page.locator(kind==='pre'?'[data-tab=list]':'[data-t=list]').click();
+   const filters=page.locator('.transaction-filters');await filters.locator('summary').click();
+   for(const [name,value] of Object.entries({from:'2025-01-01',to:'2026-12-31',areaMin:'20',areaMax:'40',floorMin:'2',floorMax:'10',ageMin:'1',ageMax:'40'}))await c(kind+'-field-'+name,'輸入單一條件，套用後逐列核對並清除',async()=>{
+    await filters.locator('[name='+name+']').fill(value);await filters.locator('[type=submit]').click();const values=await page.locator('.transaction-table').first().locator('tbody tr').evaluateAll(es=>es.map(e=>[...e.querySelectorAll('td')].map(t=>t.textContent)));
+    const col={from:0,to:0,areaMin:5,areaMax:5,floorMin:3,floorMax:3,ageMin:4,ageMax:4}[name];for(const row of values){const v=col===0?row[col]:Number(row[col].replace(/[^\d.-]/g,''));assert(!row[col].includes('不詳'));assert(name==='from'||name.endsWith('Min')?v>=(col===0?value:Number(value)):v<=(col===0?value:Number(value)));}
+    await filters.locator('[data-reset-filters]').click();await filters.locator('summary').click();
+   });
+   for(const name of ['type','layout','parking']){const options=await filters.locator('[name='+name+'] option').evaluateAll(es=>es.map(e=>e.value));for(const value of options)await c(kind+'-select-'+name+'-'+(options.indexOf(value)),'選取選單選項、套用、核對保留值與篩選結果',async()=>{await filters.locator('[name='+name+']').selectOption(value);await filters.locator('[type=submit]').click();assert.equal(await filters.locator('[name='+name+']').inputValue(),value);assert.match(await page.locator('.filter-count').innerText(),/逐筆篩選後/);if(!await filters.locator('details').evaluate(e=>e.open))await filters.locator('summary').click();});await filters.locator('[data-reset-filters]').click();await filters.locator('summary').click();}
+   await c(kind+'-invalid-filter','最小坪數大於最大值時阻止套用並顯示下一步',async()=>{await filters.locator('[name=areaMin]').fill('50');await filters.locator('[name=areaMax]').fill('20');await filters.locator('[type=submit]').click();assert.equal(await filters.locator('[name=areaMax]').evaluate(e=>e.validity.valid),false);await filters.locator('[data-reset-filters]').click();});
+  }
+  await page.goto(base+'/#r');await page.locator('#rglobalq').waitFor();await screen(page,'before-resale',width);
+  await c('resale-global-age','各屋齡選項搭配查無地址，清除後恢復行政區',async()=>{await page.locator('#rglobalcounty').selectOption(resale.counties[0].c);const opts=await page.locator('#rglobalage option').evaluateAll(es=>es.map(e=>e.value));for(const v of opts){await page.locator('#rglobalage').selectOption(v);await page.locator('#rglobalq').fill('不存在的合成路');await page.locator('#rsearchclear').waitFor();await page.locator('#rsearchclear').click();assert(await page.locator('#rdistricts').isVisible());}});
+  await page.goto(base+'/#r-'+district.f);await page.locator('#rage').waitFor();
+  await c('resale-district-query','行政區搜尋、超長字查無、清空恢復',async()=>{await page.locator('#rq').fill('不存在'.repeat(333));await page.locator('#rlist .note').waitFor();await page.locator('#rq').fill('');await page.locator('#rlist .dcard').first().waitFor();});
+  for(const v of await page.locator('#rage option').evaluateAll(es=>es.map(e=>e.value)))await c('resale-age-'+(v||'all'),'逐一選屋齡、核對結果列與控制值',async()=>{await page.locator('#rage').selectOption(v);assert.equal(await page.locator('#rage').inputValue(),v);assert.match(await page.locator('#rcnt').innerText(),/符合/);});
+  await page.locator('#rage').selectOption('all');
+  for(const v of await page.locator('[data-ty]').evaluateAll(es=>es.map(e=>e.dataset.ty)))await c('resale-type-'+v,'逐型態點選，核對按鈕與顯示卡片',async()=>{await page.locator('[data-ty="'+v+'"]').click();assert.equal(await page.locator('[data-ty="'+v+'"]').getAttribute('aria-pressed'),'true');if(v!=='全部')for(const t of await page.locator('#rlist .meta').allTextContents())if(t.includes('筆成交'))assert(t.startsWith(v));});
+  await page.locator('[data-ty="全部"]').click();
+  const rs={cnt:(a,b)=>b.k-a.k,hi:(a,b)=>(b.m||0)-(a.m||0),lo:(a,b)=>(a.m==null)-(b.m==null)||(a.m||0)-(b.m||0),age:(a,b)=>(b.by||0)-(a.by||0),pair:(a,b)=>b.p.length+b.q.length-a.p.length-a.q.length||b.k-a.k};
+  for(const [key,cmp] of Object.entries(rs))await c('resale-sort-'+key,'選排序並核對來源前四十筆順序',async()=>{await page.locator('#rsort').selectOption(key);assert.deepEqual(await page.locator('#rlist .dcard').evaluateAll(es=>es.map(e=>e.hash)),buildings.slice().sort(cmp).slice(0,40).map(b=>'#r-'+district.f+'-'+b.id));});
+  await c('resale-more','載入更多門牌',async()=>{await page.locator('#rmoreb').click();assert.equal(await page.locator('#rlist .dcard').count(),80);});
+  await c('resale-compare-remove','加入門牌比較、重整、移除與空比較',async()=>{await page.goto(base+'/#r-'+district.f+'-'+building.id);await page.locator('#rcmpthis').click();await page.locator('#rcompare').click();await page.locator('.cmp-table').waitFor();await page.reload();await page.locator('[data-remove]').first().click();assert.equal(await page.locator('[data-remove]').count(),0);});
+  await page.goto(base+'/#favorites');await page.locator('#backup-download').waitFor();await screen(page,'before-favorites',width);
+  await c('favorites-empty-backup','空收藏下載備份，JSON 可解析且無假資料',async()=>{const [d]=await Promise.all([page.waitForEvent('download'),page.locator('#backup-download').click()]);const data=JSON.parse(fs.readFileSync(await d.path(),'utf8'));assert.equal(data.backupVersion,'1.0.0');});
+  await page.goto(base+'/report.html');await page.locator('#form').waitFor();await screen(page,'before-report',width);
+  const fields={title:'合成全功能測試',address:'臺北市大安區合成路1號',ask:'1800',area:'30',parkArea:'0',parkPrice:'0',floor:'3',floors:'5',land:'10',age:'30',layout:'3房2廳1衛',road:'合成路',condition:'合成屋況待確認',reason:'合成判讀說明',rentCost:'1800',rentCost2:'2000',rentCost3:'2200',rentMonthly:'30000'};
+  for(const [name,value] of Object.entries(fields))await c('report-field-'+name,'以瀏覽器填欄位並核對本機儲存',async()=>{await page.locator('#form [name='+name+']').fill(value);assert.equal(await page.evaluate(n=>JSON.parse(localStorage.getItem('ps_report_subject_v1'))[n],name),value);});
+  await c('report-rent-types','逐一選五種出租型態',async()=>{for(const v of ['整戶','獨立套房','分租套房','分租雅房','分層出租']){await page.locator('[name=rentType]').selectOption(v);assert.equal(await page.locator('[name=rentType]').inputValue(),v);}});
+  await c('report-refresh-rent','勾租金、重整後保留設定；出價確認不自動恢復',async()=>{await page.locator('[name=rentEnabled]').check();await page.reload();assert.equal(await page.locator('[name=rentEnabled]').isChecked(),true);for(const [name,value] of Object.entries(fields))assert.equal(await page.locator('[name='+name+']').inputValue(),value);assert.equal(await page.locator('[name=confirm]').isChecked(),false);});
+  await c('report-map-controls','開關地圖、縮放、四方向、選中心、清除、重新整理保留座標',async()=>{await page.locator('#geo-enable').click();for(const s of ['[data-zoom="1"]','[data-zoom="-1"]','[data-pan=north]','[data-pan=south]','[data-pan=west]','[data-pan=east]'])await page.locator(s).click();await page.locator('#geo-center').click();assert.match(await page.locator('#geo-status').innerText(),/使用者/);await page.reload();assert.equal(await page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('ps_report_points_v1'))).length),1);await page.locator('#geo-clear').click();assert.match(await page.locator('#geo-status').innerText(),/未查得/);});
+  await c('report-reload-double','成交及生活資料連點重載、無例外、按鈕恢復',async()=>{await page.locator('#reload').dblclick();await page.locator('#geo-data-retry').dblclick();await page.waitForFunction(()=>!window.ReportMap.isLoading());assert(await page.locator('#reload').isEnabled());});
+  await c('report-invalid-number','負數、零面積阻止輸出，修正後恢復',async()=>{for(const name of ['ask','area','parkArea','parkPrice','age','land','rentCost','rentMonthly']){const el=page.locator('[name='+name+']');await el.fill('-1');assert.equal(await el.evaluate(e=>e.validity.valid),false);await el.fill(fields[name]);}});
+  await c('report-length-limits','案名、門牌、說明長文字遵守 maxlength',async()=>{for(const name of ['title','address','condition','reason']){const el=page.locator('[name='+name+']'),max=Number(await el.getAttribute('maxlength'));await el.fill('長'.repeat(max+20));assert.equal((await el.inputValue()).length,max);await el.fill(fields[name]);}});
+  await c('browser-no-errors','本輪無 JavaScript 未處理例外',async()=>assert.deepEqual(errors,[]));
+  await context.close();console.log('PASS full supplemental '+width+'px');
+ }
+}finally{await browser.close();await new Promise(r=>{server.close(r);server.closeAllConnections();});}
+console.log('PASS supplemental checks '+results.length);
+})().catch(e=>{console.error(e);process.exitCode=1;});

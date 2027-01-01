@@ -35,6 +35,14 @@
   function project(p,z){var n=256*2**z,s=Math.sin(p[0]*Math.PI/180);return [(p[1]+180)/360*n,(0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n];}
   function unproject(p,z){var n=256*2**z;return [Math.atan(Math.sinh(Math.PI*(1-2*p[1]/n)))*180/Math.PI,p[0]/n*360-180];}
   function groups(rows){var m=new Map();rows.forEach(function(r){var k=house(r.address) || r.address;if(!m.has(k))m.set(k,{key:k,address:r.address,rows:[],id:String(m.size+1).padStart(2,'0')});m.get(k).rows.push(r);});return Array.from(m.values());}
-  var api={point:point,distance:distance,house:house,lookup:lookup,addressIndex:addressIndex,project:project,unproject:unproject,groups:groups};
+  // Existing public facility coordinates give an approximate district view, never a house point.
+  function areaView(address,places){
+    var a=search.normal(address),rows=(places || []).filter(r=>r.county && r.district && r.point && point(r.point[0],r.point[1]) && a.startsWith(search.normal(r.county+r.district)));
+    if(!rows.length)return null;
+    var name=rows.map(r=>search.normal(r.county+r.district)).sort((a,b)=>b.length-a.length)[0];rows=rows.filter(r=>search.normal(r.county+r.district)===name);
+    function mid(values){values.sort((a,b)=>a-b);return Number(((values[Math.floor((values.length-1)/2)]+values[Math.ceil((values.length-1)/2)])/2).toFixed(6));}
+    return {center:[mid(rows.map(r=>r.point[0])),mid(rows.map(r=>r.point[1]))],zoom:14,district:name};
+  }
+  var api={point:point,distance:distance,house:house,lookup:lookup,addressIndex:addressIndex,project:project,unproject:unproject,groups:groups,areaView:areaView};
   if(typeof module!=='undefined' && module.exports)module.exports=api;else root.ReportGeo=api;
 })(typeof window!=='undefined' ? window : globalThis);

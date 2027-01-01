@@ -170,7 +170,15 @@
   }
   function bind(el, state, redraw) {
     var form = el.querySelector('.transaction-filters');
-    form.onsubmit = function (event) { event.preventDefault(); var next = {}; new FormData(form).forEach(function (value, key) { if (value !== '') next[key] = value; }); state.filters = next; redraw(); };
+    function validateBounds() {
+      [['from','to'],['areaMin','areaMax'],['floorMin','floorMax'],['ageMin','ageMax']].forEach(function(pair) {
+        var lower=form.elements[pair[0]],upper=form.elements[pair[1]],a=lower.value,b=upper.value;
+        var reversed=a!=='' && b!=='' && (lower.type==='date' ? a>b : Number(a)>Number(b));
+        upper.setCustomValidity(reversed ? '範圍前後顛倒，請將上限改為不小於下限；日期結束日不能早於開始日。' : '');
+      });
+    }
+    form.addEventListener('input',validateBounds);
+    form.onsubmit = function (event) { event.preventDefault(); validateBounds(); if(!form.reportValidity())return; var next = {}; new FormData(form).forEach(function (value, key) { if (value !== '') next[key] = value; }); state.filters = next; redraw(); };
     form.querySelector('[data-reset-filters]').onclick = function () { state.filters = {}; redraw(); };
   }
   window.TransactionFilter = { filter:filtered, render:render, bind:bind, table:table, similar:similar, subjectView:subjectView, bindSubject:bindSubject, bindCases:bindCases, setContext:setContext, exportView:exportView, bindExport:bindExport, getCases:function () { return JSON.parse(JSON.stringify(caseStore)); }, setFavorite:function (key, value) { var item = caseStore[key]; if (!item) return; item.favorite = value; if (!item.favorite && !item.status && !item.reason) delete caseStore[key]; return persistCases(); }, removeCase:function (key) { delete caseStore[key]; return persistCases(); } };

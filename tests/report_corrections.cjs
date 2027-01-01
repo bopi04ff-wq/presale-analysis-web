@@ -1,3 +1,4 @@
+require('./legacy_navigation.cjs');
 // Synthetic regression fixtures for the report review; never store real addresses.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright'),JSZip=require('jszip');

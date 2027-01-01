@@ -1,3 +1,4 @@
+require('./legacy_navigation.cjs');
 // Synthetic fixtures only: no customer addresses, photos or report artifacts.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -122,7 +123,7 @@ async function run() {
       assert.equal(await page.locator('[name=confirm]').isDisabled(),true);
       assert.match(await page.locator('.range').innerText(),/少於 3 筆/);
       await page.evaluate(()=>{localStorage.setItem('ps_case_notes_v1','{}');window.dispatchEvent(new StorageEvent('storage',{key:'ps_case_notes_v1'}));});
-      await page.waitForFunction(()=>document.querySelector('#picked').textContent.includes('還沒有'));
+      await page.waitForFunction(()=>document.querySelector('#picked').textContent.includes('尚未選成交'));
       assert.equal(await page.locator('[name=confirm]').isDisabled(),true);
       assert.doesNotMatch(await page.locator('#deck').innerText(),/建議出價每坪/);
       assert.deepEqual(errors,[]); assert.deepEqual(outgoing,[]);

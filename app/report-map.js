@@ -10,6 +10,7 @@
   function save(){try{localStorage.setItem('ps_report_points_v1',JSON.stringify(points));}catch(e){el('geo-status').textContent+='；此瀏覽器無法保存位置，重新整理後需重新設定。';}}
   function target(){return el('geo-target').value || key(subject);}
   function selected(){return points[target()] || null;}
+  function focusTarget(){var p=selected(),view=g.areaView(target(),data && data.places);if(p){center=p.point;zoom=16;}else if(view){center=view.center;zoom=view.zoom;}else{center=[23.7,121];zoom=8;}}
   function store(p,source){if(!target()){el('geo-status').textContent='請先填完整門牌至號，再指定位置。';return;}points[target()]={point:p,source:source,date:new Date().toLocaleDateString('sv-SE')};center=p;zoom=Math.max(zoom,16);renderEditor();save();callback();}
   function update(address,table,cases){
     var old=key(subject);subject=address;
@@ -20,7 +21,7 @@
     var select=el('geo-target'),previous=select.value;
     var choices='<option value="'+esc(key(subject))+'">本案位置</option>'+groups.map(function(gr){return '<option value="'+esc(gr.key)+'">圖號 '+gr.id+'｜'+esc(gr.key || gr.address)+'</option>';}).join('');
     if(select.innerHTML!==choices){select.innerHTML=choices;if(old===key(subject) && Array.from(select.options).some(function(o){return o.value===previous;}))select.value=previous;}
-    if(old!==key(subject)){version++;select.selectedIndex=0;}
+    if(old!==key(subject)){version++;select.selectedIndex=0;focusTarget();}
     renderEditor();
   }
   function full(a,county,district){a=String(a || '');var n=window.ReportSearch.normal(a);if(county && n.indexOf(window.ReportSearch.normal(county))===0)return a;if(district && n.indexOf(window.ReportSearch.normal(district))===0)return (county || '')+a;return (county || '')+(district || '')+a;}
@@ -74,12 +75,13 @@
     if(!covered)return '本資料未收錄此行政區名錄。請查看地圖，或向主管機關確認；不代表附近沒有。';
     return location(subject)?'本資料在 3 公里內未查得可定位紀錄。請查看地圖並核對現況，不代表附近沒有。':'本案尚未定位，無法比較距離；請指定位置或查看同行政區名錄。';
   }
-  function lifePages(page){return [categories.slice(0,4),categories.slice(4)].map(cats=>cats.filter(cat=>nearest(cat[0],1).length)).filter(cats=>cats.length).map(function(cats,index){var markers=[subjectMarker()],no=0,showMap=enabled&&!!location(subject),limit=showMap?1:2;
+  function lifePages(page){var available=categories.filter(cat=>nearest(cat[0],1).length),groups=[];for(var i=0;i<available.length;i+=2)groups.push(available.slice(i,i+2));return groups.map(function(cats,index){var markers=[subjectMarker()],no=0,showMap=enabled&&!!location(subject),limit=showMap?1:2;
     var cards=cats.map(function(cat){var rows=nearest(cat[0],limit);return '<section class="life-card"><h3>'+cat[1]+'</h3>'+ (rows.length?rows.map(function(x){var r=x.row,s=sourceFor(r.source)||{name:'',date:''},id=String(++no);if(r.point && location(subject))markers.push({point:r.point,label:id,title:r.name});return '<div class="life-place"><b>'+id+' '+esc(r.name)+'</b><span>'+(x.distance===null?(!location(subject)?'本案尚未定位，僅列同行政區名錄':'設施未定位，僅列同行政區名錄')+'，不推估距離':'直線距離約 '+Math.round(x.distance/10)*10+' 公尺')+'</span>'+(r.address?'<small>'+esc(r.address)+'</small>':'')+'<small>'+[s.name,r.date || s.date].filter(Boolean).map(esc).join('｜')+'</small></div>';}).join(''):'<p>'+missingFacility(cat[0])+'</p>')+'</section>';}).join('');
     return page('04 生活圈與環境','生活設施參考','<h2>'+cats.map(cat=>cat[1]).join('、')+'</h2><p class="sub">有座標：3 公里內每類最多 '+limit+' 筆；無法算距離：同行政區名錄，不代表鄰近。學校不代表學區。</p><div class="life-layout'+(showMap?'':' no-map')+'">'+(showMap?'<div>'+mapHTML(markers,820,465)+'</div>':'')+'<div class="life-cards">'+cards+'</div></div><p class="geo-note">'+(showMap?'':'看屋前請核對實際路線、入口與營業狀況；需要地圖時，在上方指定本案位置並開啟底圖。<br>')+'直線距離不是步行距離。未查得不代表沒有設施；未調查噪音、嫌惡設施或災害風險，不能據此認定環境安全。</p>','life-page');});}
-  function sourcesPage(page){var list=data?data.sources:[],missing=categories.filter(cat=>!nearest(cat[0],1).length).map(cat=>cat[1]);return page('04 生活圈與環境','資料範圍與來源','<h2>生活資料的範圍與日期</h2><p class="sub">政府資料開放授權條款第 1 版｜取用／檢查 2027-01-01。資料日期不等於目前仍營業；請向主管機關確認。</p><div class="geo-sources">'+list.map(s=>'<div><b><a href="'+esc(s.page)+'" target="_blank" rel="noopener noreferrer">'+esc(s.name)+'</a></b><span>'+esc(s.coverage)+'｜'+esc(s.date)+'</span></div>').join('')+'</div>'+(missing.length?'<p class="geo-note">未列類別：'+missing.join('、')+'。'+(dataError?'生活資料載入失敗，請回編輯畫面重載。':!data?'生活資料載入中。':'本次資料未涵蓋此行政區，或無範圍內可定位紀錄；不代表附近沒有設施。')+'</p>':'')+'<p class="geo-note">門牌：新竹市民政處門牌坐標（2026-06-23 詮釋資料），人工點位僅供參考；其他位置由使用者指定。<br>底圖：國土測繪中心 EMAP，線上圖磚依當次取用，不預載或大量下載。地圖可關閉；清單仍可閱讀。學校與市場原始快照無座標。</p>','geo-sources-page');}
+  function sourcesPage(page){var all=data?data.sources:[],groups=[];for(var i=0;i<all.length;i+=6)groups.push(all.slice(i,i+6));if(!groups.length)groups.push([]);return groups.map(function(list){var missing=categories.filter(cat=>!nearest(cat[0],1).length).map(cat=>cat[1]);return page('04 生活圈與環境','資料範圍與來源','<h2>生活資料的範圍與日期</h2><p class="sub">政府資料開放授權條款第 1 版｜取用／檢查 2027-01-01。資料日期不等於目前仍營業；請向主管機關確認。</p><div class="geo-sources">'+list.map(s=>'<div><b><a href="'+esc(s.page)+'" target="_blank" rel="noopener noreferrer">'+esc(s.name)+'</a></b><span>'+esc(s.coverage)+'｜'+esc(s.date)+'</span></div>').join('')+'</div>'+(missing.length?'<p class="geo-note">未列類別：'+missing.join('、')+'。'+(dataError?'生活資料載入失敗，請回編輯畫面重載。':!data?'生活資料載入中。':'本次資料未涵蓋此行政區，或無範圍內可定位紀錄；不代表附近沒有設施。')+'</p>':'')+'<p class="geo-note">門牌：桃園市、臺南市及新竹市政府開放門牌快照，人工點位僅供參考；其他位置由使用者指定。<br>底圖：國土測繪中心 EMAP，線上圖磚依當次取用，不預載或大量下載。地圖可關閉；清單仍可閱讀。無座標的學校與設施僅列同行政區名錄。</p>','geo-sources-page');});}
   function renderEditor(){
     var p=selected();el('geo-status').textContent=p?'位置：'+p.source+'｜'+p.point.map(n=>n.toFixed(6)).join(', ')+'｜'+p.date:'位置未查得：按「開啟地圖與定位」，選擇要指定的位置，再在地圖點選建物；未定位的空白圖不會印出。';
+    if(!p && enabled){var view=g.areaView(target(),data && data.places);el('geo-status').textContent+=view?' 已移至'+view.district+'的概略視野（依本機公開設施推算，並非本案位置），請點選建物。':' 此行政區尚無本機視野資料，請移動地圖或輸入座標。';}
     el('geo-controls').hidden=!enabled;
     if(!enabled)return;
     var canvas=el('geo-canvas'),w=Math.max(250,Math.floor(canvas.clientWidth || 700));
@@ -91,16 +93,16 @@
       var list=await window.ReportSearch.get('report-data/addresses.json'),keys=Array.from(new Set([key(subject)].concat(groups.map(gr=>gr.key)))).filter(Boolean),matched=0;
       // Load the complete city before accepting a district-less address as unique.
       var rows=[],source=null;
-      for(var entry of list){if(!keys.some(k=>k.indexOf(entry.county)===0))continue;var file=await window.ReportSearch.get('report-data/'+entry.file);if(current!==version)return;rows=rows.concat(file.rows);source=file.source;}
+      for(var entry of list){if(!keys.some(k=>k.startsWith(entry.county+entry.district) || entry.county==='新竹市' && k.startsWith('新竹市') && !/^新竹市(?:東區|北區|香山區)/.test(k)))continue;var file=await window.ReportSearch.get('report-data/'+entry.file);if(current!==version)return;rows=rows.concat(file.rows.map(r=>[r[0],r[1],r[2],file.source]));}
       var index=g.addressIndex(rows);
-      keys.forEach(function(k){if(points[k] && points[k].source==='使用者指定')return;var p=index.get(g.house(k));if(p){points[k]={point:p,source:source.name.replace(/（(?:東區|北區|香山區)）$/,'（全市比對）'),date:source.date};matched++;}});
+      keys.forEach(function(k){if(points[k] && points[k].source==='使用者指定')return;var p=index.get(g.house(k));if(p){var row=rows.find(r=>g.house(r[0])===g.house(k) || g.house(r[0]).replace(/^新竹市(?:東區|北區|香山區)/,'新竹市')===g.house(k));source=row[3];points[k]={point:p,source:source.name.replace(/（(?:東區|北區|香山區)）$/,'（全市比對）'),date:source.date};matched++;}});
       if(current!==version)return;var p=location(subject);if(p){center=p.point;zoom=16;}renderEditor();save();callback();el('geo-status').textContent+='；本地比對完成 '+matched+' 個位置；未查得請手動點選。';
     }catch(e){if(current===version)el('geo-status').textContent='開放門牌資料載入失敗，請重試或手動點選。';}
   }
   function init(onChange){
     callback=onChange;try{var saved=JSON.parse(localStorage.getItem('ps_report_points_v1') || '{}');if(saved && typeof saved==='object' && !Array.isArray(saved))Object.keys(saved).forEach(function(k){var p=saved[k];if(p && g.point(p.point && p.point[0],p.point && p.point[1]) && typeof p.source==='string')points[k]=p;});}catch(e){}
-    el('geo-enable').onclick=function(){enabled=!enabled;el('geo-enable').textContent=enabled?'關閉線上底圖':'開啟地圖與定位';var p=location(subject);if(p){center=p.point;zoom=16;}renderEditor();callback();};
-    el('geo-target').onchange=function(){version++;var p=selected();if(p){center=p.point;zoom=16;}renderEditor();};
+    el('geo-enable').onclick=function(){enabled=!enabled;el('geo-enable').textContent=enabled?'關閉線上底圖':'開啟地圖與定位';focusTarget();renderEditor();callback();};
+    el('geo-target').onchange=function(){version++;focusTarget();renderEditor();};
     el('geo-set').onclick=function(){version++;var p=g.point(el('geo-lat').value,el('geo-lon').value);if(!p){el('geo-status').textContent='請輸入臺灣範圍內的有效緯度（20～27）、經度（116～124）。';return;}store(p,'使用者指定');};
     el('geo-clear').onclick=function(){version++;delete points[target()];renderEditor();save();callback();};
     el('geo-auto').onclick=autoLocate;
@@ -110,7 +112,7 @@
     el('geo-data-retry').onclick=loadData;
     window.addEventListener('resize',renderEditor);loadData();
   }
-  async function loadData(){dataError=false;try{data=await window.ReportSearch.get('report-data/places.json');}catch(e){dataError=true;data=null;}el('geo-data-status').textContent=dataError?'生活資料載入失敗，請重試。':'生活資料：學校／醫療／藥局／公園限臺北市；郵局／市場為全國名錄；車站僅既有捷運快照。';callback();}
+  async function loadData(){dataError=false;try{data=await window.ReportSearch.get('report-data/places.json');}catch(e){dataError=true;data=null;}el('geo-data-status').textContent=dataError?'生活資料載入失敗，請重試。':'生活資料：臺北學校、醫療、藥局、公園；另含新北家庭醫學科／健保藥局名錄、嘉義市場座標，以及全國郵局／市場與既有捷運快照。';if(enabled){focusTarget();renderEditor();}callback();}
   async function readyToPrint(){var imgs=Array.from(document.querySelectorAll('#deck .map-tile'));await Promise.all(imgs.map(i=>i.complete?Promise.resolve():new Promise(r=>{var t=setTimeout(r,8000);var done=function(){clearTimeout(t);r();};i.addEventListener('load',done,{once:true});i.addEventListener('error',done,{once:true});})));hydrate(document.getElementById('deck'));}
   window.ReportMap={init:init,update:update,subjectHTML:subjectHTML,distributionPages:distributionPages,lifePages:lifePages,sourcesPage:sourcesPage,mapNumber:mapNumber,hydrate:hydrate,readyToPrint:readyToPrint,rentalPages:rentalPages,isLoading:function(){return !data&&!dataError;}};
 })();

@@ -150,6 +150,12 @@
   }
 
   /* ---------- 首頁 ---------- */
+  function landing() {
+    document.getElementById('dataTimes').hidden=true;document.getElementById('resaleNotice').hidden=true;
+    $app.innerHTML='<section class="home-hero"><p class="eyebrow">實價行情簿</p><h1>這個地址，成交多少？</h1><p>查行情、選成交，做成自己的分析書。</p><form id="home-search"><label for="home-query">地址或路名</label><div class="home-search-row"><input id="home-query" type="search" maxlength="60" required placeholder="輸入縣市、地址或路名" autocomplete="off"><button>查行情</button></div></form><p class="home-guide">1 查行情　→　2 選成交　→　3 出報告</p></section><nav class="home-shortcuts" aria-label="快速開始"><a href="#pre"><b>預售建案</b><span>查建案與比較</span></a><a href="#favorites"><b>我的收藏</b><span>繼續整理與備份</span></a><a href="report.html"><b>製作報告</b><span>從門牌開始</span></a></nav>';
+    document.getElementById('home-search').onsubmit=function(e){e.preventDefault();var input=document.getElementById('home-query'),q=input.value.trim();input.setCustomValidity(q?'':'請輸入地址或路名，再查行情。');if(!input.reportValidity())return;window.PSR.search(q);location.hash='r';};
+    document.getElementById('home-query').oninput=function(e){e.target.setCustomValidity('');};
+  }
   function listFiltered() {
     var q = S.q.trim().toLowerCase();
     var a = S.idx.filter(function (p) {
@@ -211,14 +217,14 @@
   function renderProject(id) {
     var p = S.byId[id]; if (!p) { $app.innerHTML = '<p>找不到這個建案。' + noMatches() + ' <a href="#">回首頁</a></p>'; return; }
     showDataTimes(S.meta, p.latest, '本建案');
-    $app.innerHTML = '<a class="back" href="#">← 回建案列表</a><p class="loading">載入 ' + esc(p.n) + ' 的成交資料…</p>';
+    $app.innerHTML = '<a class="back" href="#pre">← 回建案列表</a><p class="loading">載入 ' + esc(p.n) + ' 的成交資料…</p>';
     rowsOf(id).then(function (rows) { if (location.hash !== '#p-' + id) return; var saved = window.Favorites.consumeFilter('pre', id); if (saved) { S.proj.filterId=id; S.proj.filters=saved.filters; S.proj.excl=saved.excludeSpecial; S.proj.room=saved.room; S.proj.tab='list'; S.proj.subject=saved.similarity ? {ask:null,area:saved.similarity.area,parking:saved.similarity.parking} : null; } drawProject(p, rows); }).catch(function (e) { $app.innerHTML = '<p>資料載入失敗：' + esc(e.message) + '。請重新整理。</p>'; });
   }
   function drawProject(p, rows) {
     var P = S.proj, f = filt(rows, P), vals = f.map(function (r) { return r[5]; }).filter(function (v) { return v != null; });
     var eligible = filt(rows, { excl: false, room: P.room }), counts = unitCounts(eligible, 5, 10, MASK, P.excl, false);
     var tot = f.map(function (r) { return r[4]; }), on = S.cmp.indexOf(p.id) >= 0;
-    var h = '<a class="back" href="#">← 回建案列表</a><div class="phead"><h1>' + esc(p.n) + '</h1><div class="muted small">' + esc(p.cn + ' ' + p.d) + ' · ' + esc(p.a) + '</div><div>' + (p.mrt ? '<span class="tag mrt">本區有捷運站</span>' : '') + '<span class="tag">成交 ' + ds(p.lo) + ' ～ ' + ds(p.hi) + '</span> <button class="cmpbtn" id="cmpThis" aria-pressed="' + on + '">' + (on ? '已加入比較' : '＋加入比較') + '</button> <button class="cmpbtn" id="favProject" aria-pressed="' + window.Favorites.hasProject(p.id) + '">' + (window.Favorites.hasProject(p.id) ? '已收藏建案' : '收藏建案') + '</button><span id="favorite-status" class="note" role="status"></span></div></div>';
+    var h = '<a class="back" href="#pre">← 回建案列表</a><div class="phead"><h1>' + esc(p.n) + '</h1><div class="muted small">' + esc(p.cn + ' ' + p.d) + ' · ' + esc(p.a) + '</div><div>' + (p.mrt ? '<span class="tag mrt">本區有捷運站</span>' : '') + '<span class="tag">成交 ' + ds(p.lo) + ' ～ ' + ds(p.hi) + '</span> <button class="cmpbtn" id="cmpThis" aria-pressed="' + on + '">' + (on ? '已加入比較' : '＋加入比較') + '</button> <button class="cmpbtn" id="favProject" aria-pressed="' + window.Favorites.hasProject(p.id) + '">' + (window.Favorites.hasProject(p.id) ? '已收藏建案' : '收藏建案') + '</button><span id="favorite-status" class="note" role="status"></span></div></div>';
     h += window.DataQuality.notice(window.DataQuality.hasMissing(p.n,p.a,p.cn,p.d) || rows.some(function (r) { return window.DataQuality.rowHasMissing(r,'pre'); }));
     h += '<div class="tiles"><div class="tile"><div class="k">單價中位數</div><div class="v">' + n1(median(vals)) + ' <small>萬/坪</small></div></div><div class="tile"><div class="k">單價 P10～P90</div><div class="v" style="font-size:16px">' + n1(quant(vals, .1)) + '～' + n1(quant(vals, .9)) + '</div></div>' +
       '<div class="tile"><div class="k">總價中位數</div><div class="v">' + n0(median(tot)) + ' <small>萬</small></div></div><div class="tile"><div class="k">單價計入／符合房型</div><div class="v">' + n0(counts.included) + ' <small>／ ' + n0(counts.total) + '</small></div></div></div>';
@@ -337,8 +343,8 @@
   function renderCompare() {
     var ids = S.cmp.filter(function (x) { return S.byId[x]; });
     if (ids.length) showDataTimes(S.meta, Math.max.apply(null, ids.map(function (id) { return S.byId[id].latest || 0; })) || null, '已選建案中');
-    if (!ids.length) { $app.innerHTML = '<a class="back" href="#">← 回建案列表</a><h1>建案比較</h1><p class="lede">還沒有選建案。回列表按「＋比較」，最多選 4 個。</p>'; return; }
-    $app.innerHTML = '<a class="back" href="#">← 回建案列表</a><h1>建案比較</h1><p class="loading">載入資料中…</p>';
+    if (!ids.length) { $app.innerHTML = '<a class="back" href="#pre">← 回建案列表</a><h1>建案比較</h1><p class="lede">還沒有選建案。回列表按「＋比較」，最多選 4 個。</p>'; return; }
+    $app.innerHTML = '<a class="back" href="#pre">← 回建案列表</a><h1>建案比較</h1><p class="loading">載入資料中…</p>';
     Promise.all(ids.map(rowsOf)).then(function (all) { if (location.hash !== '#compare') return; drawCompare(ids, all); });
   }
   function drawCompare(ids, all) {
@@ -355,7 +361,7 @@
       var base = d.pts.length ? d.pts[0].med : null;
       return { name:d.p.n, color: d.color, pts: d.allPts.map(function (x) { return { i: x.i, n: x.n, med: S.cmpMode === 'idx' ? (base ? x.med / base * 100 : null) : x.med }; }) };
     });
-    var h = '<a class="back" href="#">← 回建案列表</a><h1>建案比較</h1><p class="lede">以下數字都已排除特殊交易，每月不到 3 筆只顯示數字及空心點，不連線。</p><div class="row"><div class="chips"><button class="chip" data-mode="idx" aria-pressed="' + (S.cmpMode === 'idx') + '">指數（各建案第一個有效月＝100）</button><button class="chip" data-mode="abs" aria-pressed="' + (S.cmpMode === 'abs') + '">實際單價（萬/坪）</button></div></div>';
+    var h = '<a class="back" href="#pre">← 回建案列表</a><h1>建案比較</h1><p class="lede">以下數字都已排除特殊交易，每月不到 3 筆只顯示數字及空心點，不連線。</p><div class="row"><div class="chips"><button class="chip" data-mode="idx" aria-pressed="' + (S.cmpMode === 'idx') + '">指數（各建案第一個有效月＝100）</button><button class="chip" data-mode="abs" aria-pressed="' + (S.cmpMode === 'abs') + '">實際單價（萬/坪）</button></div></div>';
     h += '<div class="chartbox" id="cb">' + chartHTML({ width: 340, labels: M.map(ml), series: series, dots: false, valueLabel: S.cmpMode === 'idx' ? '指數（首個有效月＝100）' : '單價（萬/坪）', aria: '建案單價走勢比較' }) + '</div>';
     h += '<div class="legend">' + data.map(function (d) { return '<span><i class="dot" style="background:' + d.color + '"></i>' + esc(d.p.n) + '</span>'; }).join('') + '</div>';
     function row(label, fn) { return '<tr><td>' + label + '</td>' + data.map(function (d) { return '<td class="num">' + fn(d) + '</td>'; }).join('') + '</tr>'; }
@@ -372,7 +378,7 @@
   function renderGuide() {
     document.getElementById('tray').hidden = true; document.getElementById('dataTimes').hidden = true; document.getElementById('resaleNotice').hidden = true;
     $app.innerHTML = '<a class="back" href="#">← 回首頁</a><article class="guide"><h1>新手指南</h1><p class="lede">先找實際成交，再逐筆比較條件。資料只涵蓋指定期間，不能單靠單一數字判斷價格。</p>' +
-      '<h2>第一次使用</h2><ol><li><strong>找資料：</strong><a href="#">預售屋</a>搜尋建案；<a href="#r">中古屋</a>搜尋全台路名或門牌，可先選縣市減少載入量，也可先選行政區。沒有搜尋結果不代表未售出。</li>' +
+      '<h2>第一次使用</h2><ol><li><strong>找資料：</strong><a href="#pre">預售屋</a>搜尋建案；<a href="#r">中古屋</a>搜尋全台路名或門牌，可先選縣市減少載入量，也可先選行政區。沒有搜尋結果不代表未售出。</li>' +
       '<li><strong>看期間與筆數：</strong>先看資料涵蓋期間、產製日及最近成交日；最新月份可能尚未完整，樣本少時要更小心。圖表可用方向鍵選月份，或展開數字表。</li>' +
       '<li><strong>逐筆比較：</strong>開啟成交明細，用日期、坪數、樓層、屋齡、型態、格局與車位條件縮小範圍，查看特殊交易標記。</li>' +
       '<li><strong>整理案例：</strong>可填入本案開價與坪數，查看相近成交；逐筆標記納入、排除及原因。開價不會上傳、儲存或放進網址。</li>' +
@@ -397,6 +403,7 @@
     showDataTimes(S.meta, S.meta.date_latest, '預售屋資料');
     if (h.indexOf('p-') === 0) renderProject(h.slice(2));
     else if (h === 'compare') renderCompare();
+    else if (!h || h==='home') landing();
     else renderHome();
     drawTray();
   }

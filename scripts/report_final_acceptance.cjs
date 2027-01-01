@@ -1,4 +1,5 @@
-﻿// Real government addresses are selected only at runtime; all artifacts go outside the repo.
+﻿require('../tests/legacy_navigation.cjs');
+// Real government addresses are selected only at runtime; all artifacts go outside the repo.
 // Usage: node scripts/report_final_acceptance.cjs <external-output-directory>
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium}=require('playwright'),JSZip=require('jszip'),rent=require('../app/report-rent.js'),search=require('../app/report-search.js');

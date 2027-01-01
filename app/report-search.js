@@ -37,7 +37,7 @@
   var cache=new Map();
   function get(url) {
     if(!cache.has(url)){
-      var request=fetch(url).then(function(r){if(!r.ok)throw Error('load');return r.json();}).catch(function(e){cache.delete(url);throw e;});
+      var request=fetch(url).then(function(r){if(!r.ok)throw Error('load');if(/\.json\.gz$/.test(url)){if(typeof DecompressionStream==='undefined')throw Error('browser gzip unavailable');return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();}return r.json();}).catch(function(e){cache.delete(url);throw e;});
       cache.set(url,request);
       if(cache.size>4)cache.delete(cache.keys().next().value);
     }

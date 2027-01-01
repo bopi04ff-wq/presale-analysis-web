@@ -1,3 +1,4 @@
+require('./legacy_navigation.cjs');
 // Synthetic fixtures; no real addresses or customer data in test output.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
@@ -52,7 +53,7 @@ const server=http.createServer((req,res)=>{
       assert.equal(saved[key].snapshot.transaction.totalPriceNtd,'12000000');
       await card.locator('[data-case-favorite]').click();
       await card.locator('[value=excluded]').check();
-      await page.waitForFunction(()=>document.querySelector('#picked').textContent.includes('還沒有'));
+      await page.waitForFunction(()=>document.querySelector('#picked').textContent.includes('尚未選成交'));
       assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem('ps_case_notes_v1'))[key].favorite,key),true);
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       assert.deepEqual([...new Set(requests.filter(u=>u.includes('/data/')).map(u=>new URL(u).pathname))].sort(),['/data/r/'+code+'.json','/data/r/index.json'].sort());

@@ -29,7 +29,7 @@
       <label class="wide">要指定的位置<select id="geo-target"><option value="">本案位置</option></select></label>
       <button id="geo-auto" type="button">用本機開放門牌定位</button>
       <button id="geo-clear" type="button">清除此位置</button>
-      <p class="hint wide">目前開放門牌快照：新竹市東區、北區、香山區（人工點位，僅供參考）。其他縣市或比對不到請點選；＊ 圖號表示未定位。學校不代表學區。</p>
+      <p class="hint wide">目前開放門牌快照：桃園市、臺南市、新竹市（人工點位，僅供參考）。其他縣市或比對不到請點選；＊ 圖號表示未定位。學校不代表學區。</p>
       <div id="geo-controls" class="wide" hidden>
         <div id="geo-panels" class="geo-buttons"><button type="button" data-zoom="1" aria-label="放大地圖">＋</button><button type="button" data-zoom="-1" aria-label="縮小地圖">－</button><button type="button" data-pan="north">向北</button><button type="button" data-pan="south">向南</button><button type="button" data-pan="west">向西</button><button type="button" data-pan="east">向東</button></div>
         <p class="hint">用方向按鈕移動與縮放，再點地圖指定位置；鍵盤使用者可將位置移到中心後按「選取地圖中心」。</p>
@@ -97,6 +97,7 @@
   <p class="hint">請用電腦版 Chrome 或 Edge：紙張選預設、邊界「無」、勾「背景圖形」。</p>
   <p class="hint">iPhone 可嘗試 Safari 分享 → 列印 → 放大預覽 → 分享 → 儲存到「檔案」。實體 iPhone 存檔尚未驗證；若紙張或背景不同，請用電腦版另存。</p>
 </main>
+<div class="preview-tools"><label>預覽大小<select id="preview-size"><option value="fit">整頁</option><option value="read">閱讀大小（左右滑動）</option></select></label></div>
 <div id="deck"></div>
 <script src="data-quality.js"></script>
 <script src="transaction-filter.js"></script>
@@ -108,5 +109,6 @@
 <script src="vendor/pptxgen.bundle.js"></script>
 <script src="report-pptx.js"></script>
 <script src="report.js"></script>
+<script src="report-flow.js"></script>
 </body>
 </html>

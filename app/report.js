@@ -133,7 +133,7 @@
     if(photos.length)photoPages.push(page('01 本案基本資料','物件照片','<div class="single-photo"><img class="subject-photo" src="'+photos[0]+'" alt="使用者提供的物件照片"></div><p class="photo-caption">'+esc(photoCaptions[0]||'使用者提供；拍攝日期與屋況請自行核對。')+'</p>','photo-page'));
     for(var i=1;i<photos.length;i+=4) photoPages.push(page('01 本案基本資料','物件照片','<div class="photos">'+photos.slice(i,i+4).map(function(u,j){return '<figure><img src="'+u+'" alt="使用者提供的物件照片"><figcaption>'+esc(photoCaptions[i+j]||'使用者提供')+'</figcaption></figure>';}).join('')+'</div>','photo-page'));
     if(val('condition')){var lines=val('condition').split(/\r?\n/).flatMap(line=>line.match(/.{1,45}/gu)||['']);balanced(lines,10).forEach(function(part,i){photoPages.push(page('01 本案基本資料','屋況說明','<h2>屋況與現場說明'+(i?'｜續 '+(i+1):'')+'</h2><p class="sub">使用者提供，未經本工具查證；待確認事項請另向屋主或專業人員核實。</p><div class="condition-text">'+esc(part.join('\n'))+'</div>','condition-page'));});}
-    var chapters=[['01','本案基本資料','門牌、登記面積與開價',[subjectPage()].concat(photoPages)],['02','成交與出價建議','可比成交、出價區間與分布',advice.concat(maps)],['04','生活圈與環境','政府開放資料與直線距離',life.concat([window.ReportMap.sourcesPage(page)])],[form.elements.rentEnabled.checked?'06':'05','完整成交總表','逐筆成交單價及可比條件',tables]];
+    var chapters=[['01','本案基本資料','門牌、登記面積與開價',[subjectPage()].concat(photoPages)],['02','成交與出價建議','可比成交、出價區間與分布',advice.concat(maps)],['04','生活圈與環境','政府開放資料與直線距離',life.concat(window.ReportMap.sourcesPage(page))],[form.elements.rentEnabled.checked?'06':'05','完整成交總表','逐筆成交單價及可比條件',tables]];
     var rental=window.ReportRent.pages(page);if(rental.length)chapters.splice(chapters.length-1,0,['05','租金與收租試算','租約比較與毛投報情境',rental]);
     var listings=window.ReportListings.pages(page,val('listings'));if(listings.length)chapters.splice(2,0,['03','周邊在售物件','手動刊登資料，開價不是成交價',listings]);
     var start=3;chapters.forEach(function(c){c[4]=start;start+=1+c[3].length;});
@@ -165,7 +165,8 @@
       }}
     });
   }
-  function scale() { var k=Math.min(1,(document.documentElement.clientWidth-16)/WIDTH);deck.querySelectorAll('.frame').forEach(function(f){f.style.width=WIDTH*k+'px';f.style.height=HEIGHT*k+'px';f.firstChild.style.transform='scale('+k+')';}); }
+  function scale() { var k=document.getElementById('preview-size').value==='read'?1:Math.min(1,(document.documentElement.clientWidth-16)/WIDTH);deck.querySelectorAll('.frame').forEach(function(f){f.style.width=WIDTH*k+'px';f.style.height=HEIGHT*k+'px';f.firstChild.style.transform='scale('+k+')';}); }
+  document.getElementById('preview-size').addEventListener('change',scale);
   function loadTable() {
     var version=++tableVersion, road=roadOf(val('road'));
     table=[];district='';built='';tableType='';status.textContent='';
@@ -202,7 +203,7 @@
   }
   function refreshCases(live) {
     cases=readCases(live);
-    document.getElementById('picked').innerHTML=(cases.length ? '<p>已納入 <b>'+cases.length+'</b> 筆中古成交。</p>' : '<p><b>還沒有納入任何中古成交。</b> 請在下方輸入完整門牌查詢，或<a href="index.html#r">回網站查行情</a>。</p>')+(skippedPre ? '<p>預售成交 '+skippedPre+' 筆未納入報告；本報告只支援中古屋。</p>' : '')+(skippedOther ? '<p>另有 '+skippedOther+' 筆資料不完整，未納入；請回原頁重新選取。</p>' : '');
+    document.getElementById('picked').innerHTML=(cases.length ? '<p>已納入 <b>'+cases.length+'</b> 筆中古成交。</p>' : '<p><b>尚未選成交。</b> 第2步查詢並納入，或<a href="index.html#r">回網站查行情</a>。</p>')+(skippedPre ? '<p>預售成交 '+skippedPre+' 筆未納入報告；本報告只支援中古屋。</p>' : '')+(skippedOther ? '<p>另有 '+skippedOther+' 筆資料不完整，未納入；請回原頁重新選取。</p>' : '');
     if(!val('road') && cases.length)form.elements.road.value=roadOf(address(cases[0]));
     form.elements.confirm.checked=false;refreshControls();loadTable();
   }
@@ -215,6 +216,7 @@
   function init() {
     var saved={};try{saved=JSON.parse(localStorage.getItem('ps_report_subject_v1') || '{}') || {};}catch(e){}
     Object.keys(saved).forEach(function(k){var el=form.elements[k];if(el && el.type!=='checkbox' && el.type!=='file' && k!=='primary')el.value=String(saved[k]);});
+    form.elements.rentEnabled.checked=saved.rentEnabled==='on';
     window.ReportMap.init(draw);
     window.ReportRent.init(form,draw);
     refreshCases();
@@ -240,7 +242,7 @@
     });
     document.getElementById('reload').onclick=function(){window.TransactionFilter.reloadCases();window.ReportSearch.clearCache();refreshCases();};
     async function output(kind){
-      if(exporting || !form.reportValidity())return;
+      if(exporting || !(window.ReportFlow?window.ReportFlow.validate():form.reportValidity()))return;
       exporting=true;form.inert=true;document.getElementById('print').disabled=true;document.getElementById('pptx').disabled=true;document.getElementById('reload').disabled=true;
       try{
         status.textContent='正在準備完整報告，等待資料與照片…';
@@ -250,7 +252,7 @@
           await new Promise(r=>setTimeout(r,50));
         }
         await window.ReportMap.readyToPrint();await document.fonts.ready;
-        if(!form.reportValidity())return;
+        if(!(window.ReportFlow?window.ReportFlow.validate():form.reportValidity()))return;
         if(kind==='pdf'){status.textContent='';window.print();}
         else{status.textContent='正在本機產生可編輯 PowerPoint…';var pptx=await window.ReportPptx.build(deck);await pptx.writeFile({fileName:'行情分析書.pptx',compression:true});status.textContent='PowerPoint 已產生，請查看瀏覽器下載。';}
       }catch(e){status.textContent='輸出未完成：'+e.message;}finally{exporting=false;form.inert=false;document.getElementById('print').disabled=false;document.getElementById('pptx').disabled=false;document.getElementById('reload').disabled=false;}
