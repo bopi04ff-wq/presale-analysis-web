@@ -8,6 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from district_codes import district_code
+from resale_coverage import coverage_errors
 
 DATA = Path(os.environ.get("TEST_APP_DIR", ROOT / "app")) / "data"
 
@@ -20,7 +21,7 @@ def read(path):
 class AppDataTests(unittest.TestCase):
     def test_nationwide_coverage_and_deployment_budget(self):
         index = read(DATA / 'r/index.json')
-        self.assertEqual({c['c'] for c in index['counties']}, set('abcdefghijkmnopqtuvwxz'))
+        self.assertEqual(coverage_errors(index['counties']), [])
         self.assertTrue(all(c['d'] for c in index['counties']))
         self.assertLess(sum(p.stat().st_size for p in DATA.parent.rglob('*') if p.is_file()), 300_000_000)
 

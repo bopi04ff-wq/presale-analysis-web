@@ -33,6 +33,14 @@ python -X utf8 -I scripts\run_all.py
 | `scripts\04_make_report.py` | 依 `out\results.json` 重寫 `驗證報告.md`（結論文字是 2026-12-19 的判斷，資料更新後請重新檢視） |
 | `scripts\register_schedule.ps1` | 建立每 10 天更新的 Windows 排程（建完即停用） |
 
+## 換季與部署前檢查
+
+- 建庫只讀最新 8 季解壓資料；舊季度目錄保留也不會混入。
+- 中古成交必須涵蓋臺灣本島 19 縣市；澎湖、金門、連江可能在期間內無可列住宅成交，不因此阻止部署。未知／重複代碼及空的縣市索引仍會失敗。
+- 保留預售 60,000 筆／3,000 建案、中古 220,000 筆／至少 300 行政區、部署小於 300 MB 等異常檢查，不要求固定 22 縣市或 351 行政區。
+- 報告頁辨識到沒有資料的縣市時會明確提示；舊連結及收藏仍可開啟缺資料說明，收藏不刪除。查無資料不代表未售出或沒有價值。
+- 部署前執行 `python -X utf8 scripts/10_check.py`、`python -X utf8 -m unittest discover -s tests`、`npm run test:browser`。合成測試中的固定季別／縣市數不依賴當期政府資料。
+
 ## 排程（預設停用，等擁有者同意）
 - 名稱：`PresaleDataRefresh10d`，每 10 天凌晨 3:17 執行 `run_all.py`。
 - 啟動：`Enable-ScheduledTask -TaskName PresaleDataRefresh10d`

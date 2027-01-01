@@ -2,6 +2,10 @@
 const assert = require('node:assert/strict');
 const search = require('../app/report-search.js');
 const index = {counties:[{c:'a',n:'臺北市',d:[{n:'合成區',f:'d_1234567890123456'}]}]};
+assert.match(search.parse('連江縣南竿鄉合成村10號',index).error,/資料期間內沒有成交/);
+assert.match(search.parse('金門縣金寧鄉合成村10號',index).error,/資料期間內沒有成交/);
+assert.match(search.parse('澎湖縣馬公市合成路10號',index).error,/資料期間內沒有成交/);
+assert.match(search.parse('未知市合成區合成路10號',index).error,/未辨識縣市/);
 assert.equal(search.parse('臺北巿合成區測試路10號',index).district?.n,'合成區');
 const place = search.parse(' 台北市 合成區 測試路一段１２巷３弄１０號之１五樓 ',index);
 assert.equal(place.local,'測試路1段12巷3弄10號之1五樓');

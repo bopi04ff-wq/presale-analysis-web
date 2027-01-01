@@ -10,8 +10,11 @@ const app = path.resolve(process.env.TEST_APP_DIR || path.join(__dirname, '..', 
 const read = file => JSON.parse(fs.readFileSync(path.join(app, 'data', file), 'utf8'));
 const pre = read('index.json');
 const resale = read('r/index.json');
-const project = pre.projects[0];
-const district = resale.counties.flatMap(c => c.d)[0];
+// Choose usable samples from this build; ordering can change every quarter.
+const project = pre.projects.find(p => p.sc.included > 0);
+const county = resale.counties.find(c => c.d.some(d => d.sc.included > 0));
+assert(project && county, 'Generated data must contain usable transaction samples');
+const district = county.d.find(d => d.sc.included > 0);
 const buildings = read('r/' + district.f + '.json');
 const building = buildings[0];
 const formatDate = value => String(value).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
@@ -207,7 +210,7 @@ async function run() {
           assert.equal(legacy.cases[0].snapshot.query.originalSelectionContextAvailable, false);
           assert.equal(legacy.cases[0].snapshot.transaction.totalPriceNtd, '10000000');
           await page.evaluate(() => localStorage.setItem('ps_case_notes_v1', JSON.stringify({ [JSON.stringify(['resale','q','a','missing'])]: {status:'included',reason:'找不到的合成案例'} })));
-          await context.route('**/data/r/index.json', route => route.fulfill({ json: { ...resale, counties:[{...resale.counties[0], d:[district]}] } }));
+          await context.route('**/data/r/index.json', route => route.fulfill({ json: { ...resale, counties:[{...county, d:[district]}] } }));
           await page.reload(); await page.locator('[data-t=list]').click();
           await page.locator('[data-export-json]').click();
           await page.waitForFunction(() => document.querySelector('[data-export-status]')?.textContent.includes('無法安全補齊'));
@@ -432,7 +435,7 @@ async function run() {
       await searchContext.route('https://**', route => route.abort());
       let releaseSearch; const searchGate = new Promise(resolve => { releaseSearch = resolve; });
       await searchContext.route('**/data/r/search-v2-*.json', async route => { requested.push(route.request().url()); await searchGate; await route.continue(); });
-      await sp.goto(base + '#r'); await sp.locator('#rglobalcounty').selectOption(resale.counties[0].c);
+      await sp.goto(base + '#r'); await sp.locator('#rglobalcounty').selectOption(county.c);
       assert.equal(requested.length, 0);
       await sp.locator('#rglobalq').fill('不存在的搜尋字串xyz');
       await sp.waitForFunction(() => document.querySelector('#rsearchresults progress')?.getAttribute('max') === '1');
@@ -440,7 +443,7 @@ async function run() {
       await sp.locator('#rglobalq').fill(building.a);
       await sp.waitForTimeout(300); releaseSearch();
       await sp.locator('#rsearchresults a[href="#r-' + district.f + '-' + building.id + '"]').waitFor({ timeout:30000 });
-      assert.equal(requested.length, 1); assert(requested[0].endsWith('search-v2-' + resale.counties[0].c + '.json'));
+      assert.equal(requested.length, 1); assert(requested[0].endsWith('search-v2-' + county.c + '.json'));
       await sp.locator('#rglobalq').fill('不存在的搜尋字串xyz');
       await sp.locator('#rsearchclear').waitFor();
       assert((await sp.locator('#rsearchresults').innerText()).includes('放寬屋齡'));
@@ -454,7 +457,7 @@ async function run() {
       retryPage.on('pageerror', error => retryErrors.push(error.message));
       await retryContext.route('https://**', route => route.abort());
       await retryContext.route('**/data/r/search-v2-*.json', route => { attempts++; return attempts === 1 ? route.fulfill({status:503,body:'unavailable'}) : route.continue(); });
-      await retryPage.goto(base + '#r'); await retryPage.locator('#rglobalcounty').selectOption(resale.counties[0].c);
+      await retryPage.goto(base + '#r'); await retryPage.locator('#rglobalcounty').selectOption(county.c);
       await retryPage.locator('#rglobalq').fill(building.a);
       await retryPage.locator('#rsearchretry').waitFor();
       assert((await retryPage.locator('#rsearchresults').innerText()).includes('尚未完成搜尋'));
@@ -508,12 +511,12 @@ async function run() {
       await qp.goto(base+'#p-'+missingProject.id); await qp.locator('#cmpThis').click(); await qp.locator('#go').click();
       await qp.locator('.cmp-table .missing-tag').waitFor();
 
-      const markedBuilding = JSON.parse(JSON.stringify(buildings[0])); markedBuilding.a='合成?門牌';
+      const markedBuilding = JSON.parse(JSON.stringify(resaleBuilding)); markedBuilding.a='合成?門牌';
       const cleanMarked = markedBuilding.r.find(r => !(r[8] & resale.meta.excl)); cleanMarked[14][0]='測試?路';
       const sc=markedBuilding.sc, compactSummary=[sc.included,sc.excluded,sc.missing,sc.reasons];
-      await qualityContext.route('**/data/r/search-v2-' + resale.counties[0].c + '.json', route => route.fulfill({json:[[district.f,markedBuilding.id,markedBuilding.a,markedBuilding.ty,markedBuilding.by,markedBuilding.m,markedBuilding.k,compactSummary]]}));
+      await qualityContext.route('**/data/r/search-v2-' + county.c + '.json', route => route.fulfill({json:[[district.f,markedBuilding.id,markedBuilding.a,markedBuilding.ty,markedBuilding.by,markedBuilding.m,markedBuilding.k,compactSummary]]}));
       await qualityContext.route('**/data/r/' + district.f + '.json', route => route.fulfill({json:[markedBuilding]}));
-      await qp.goto(base+'#r'); await qp.locator('#rglobalcounty').selectOption(resale.counties[0].c); await qp.locator('#rglobalq').fill('合成?');
+      await qp.goto(base+'#r'); await qp.locator('#rglobalcounty').selectOption(county.c); await qp.locator('#rglobalq').fill('合成?');
       await qp.locator('#rsearchresults .missing-tag').waitFor(); await qp.locator('#rsearchresults a').click();
       await qp.locator('.missing-notice').waitFor(); await qp.locator('[data-t=list]').click(); assert(await qp.locator('.transaction-table .missing-tag').count());
       await qp.locator('#rcmpthis').click(); await qp.locator('#rcompare').click(); await qp.locator('.cmp-table .missing-tag').waitFor();

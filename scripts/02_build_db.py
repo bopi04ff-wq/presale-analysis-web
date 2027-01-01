@@ -21,7 +21,10 @@ def make(table, cols):
     con.execute("CREATE TABLE %s (season TEXT, county_code TEXT, county TEXT, %s)" %
                 (table, ",".join('"%s"' % c for c in cols)))
 tables = {}
-for sdir in sorted(glob.glob(os.path.join(EXT, "*"))):
+# 舊季度解壓目錄可留存，但不再進入最近 8 季的資料庫。
+season_dirs = sorted(p for p in glob.glob(os.path.join(EXT, "*"))
+                     if os.path.isdir(p) and re.fullmatch(r'\d{3}S[1-4]', os.path.basename(p)))[-8:]
+for sdir in season_dirs:
     season = os.path.basename(sdir); cm = county_map(season)
     for kind, tname in (("_lvr_land_b.csv", "presale"), ("_lvr_land_b_park.csv", "park"), ("_lvr_land_b_land.csv", "land")):
         for p in sorted(glob.glob(os.path.join(sdir, "*" + kind))):
@@ -32,7 +35,7 @@ for sdir in sorted(glob.glob(os.path.join(EXT, "*"))):
             con.executemany("INSERT INTO %s VALUES (%s)" % (tname, ",".join("?" * (len(hdr) + 3))),
                             [[season, code, cm.get(code, code)] + [(x.strip() if x is not None else None) for x in r] for r in rows if len(r) == len(hdr)])
 # 中古屋（成屋買賣，全台）
-for sdir in sorted(glob.glob(os.path.join(EXT, "*"))):
+for sdir in season_dirs:
     season = os.path.basename(sdir); cm = {}
     with open(os.path.join(sdir, "manifest.csv"), encoding="utf-8-sig") as fh:
         for r in csv.DictReader(fh):

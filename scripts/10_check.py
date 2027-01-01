@@ -1,6 +1,7 @@
 # 部署前檢查：資料筆數明顯異常就讓工作流程失敗，網站保留上一次的版本
 import json, os, sys, datetime
 from district_codes import district_code
+from resale_coverage import coverage_errors, OPTIONAL_COUNTIES
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, "app", "data")
 pre = json.load(open(os.path.join(APP, "index.json"), encoding="utf-8"))["meta"]
@@ -9,9 +10,12 @@ dists = sum(len(c["d"]) for c in res["counties"])
 checks = [("預售屋筆數", pre["total"], 60000), ("預售屋建案數", pre["projects"], 3000),
           ("中古屋筆數", res["meta"]["rows"], 220000), ("中古屋行政區數", dists, 300)]
 bad = False
-coverage = {c['c'] for c in res['counties']} == set('abcdefghijkmnopqtuvwxz') and len(res['counties']) == 22
-print('全台 22 縣市覆蓋', 'OK' if coverage else '異常')
-bad |= not coverage
+errors = coverage_errors(res['counties'])
+print('中古屋縣市覆蓋（本島 19 縣市必備，離島可無成交）', '異常：' + '；'.join(errors) if errors else 'OK')
+bad |= bool(errors)
+for code, name in OPTIONAL_COUNTIES.items():
+    if code not in {c['c'] for c in res['counties']}:
+        print(name, '資料期間內沒有可列住宅成交（允許）')
 deploy_bytes = sum(os.path.getsize(os.path.join(base, name)) for base, _, files in os.walk(os.path.dirname(APP)) for name in files)
 size_ok = deploy_bytes < 300_000_000  # 留足遠低於 1 GB 的餘裕
 print('部署總大小', deploy_bytes, 'bytes（上限 300 MB）', 'OK' if size_ok else '異常')

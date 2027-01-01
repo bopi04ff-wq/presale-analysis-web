@@ -9,7 +9,10 @@ fs.mkdirSync(output,{recursive:true});
 assert(!fs.realpathSync(output).toLowerCase().startsWith(repo.toLowerCase()+path.sep),'Do not use a link into the repo');
 const read=p=>JSON.parse(fs.readFileSync(path.join(app,p),'utf8'));
 const index=read('data/r/index.json');
-assert.equal(index.counties.length,22);
+const codes=new Set(index.counties.map(c=>c.c));
+assert.equal(codes.size,index.counties.length,'Duplicate counties');
+assert([...codes].every(c=>'abcdefghijkmnopqtuvwxz'.includes(c)),'Unknown counties');
+assert([...'abcdefghijkmnopqtuv'].every(c=>codes.has(c)),'Missing mainland counties');
 const samples=index.counties.map(c=>{
   const d=c.d[0],buildings=read('data/r/'+d.f+'.json'),b=buildings.find(b=>/號/.test(b.a));
   assert(b,'County lacks an address sample: '+c.n);
@@ -58,7 +61,7 @@ const server=http.createServer((req,res)=>{
       await context.close();console.log('PASS '+sample.county+' '+width+'px: lookup, legacy link and JSON identity');
     }
     fs.writeFileSync(path.join(output,'acceptance-results.json'),JSON.stringify(results,null,2));
-    console.log('PASS 22 counties x 2 viewports; private evidence saved outside repo');
+    console.log('PASS '+samples.length+' available counties x 2 viewports; private evidence saved outside repo');
   }catch(e){fs.writeFileSync(path.join(output,'failure.txt'),String(e.stack));throw Error('Nationwide acceptance failed; see private failure.txt');}
   finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e.message);process.exitCode=1;});

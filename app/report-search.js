@@ -25,7 +25,10 @@
   function parse(value,index) {
     var s=normal(value), counties=index.counties || [];
     var county=counties.find(function(c){return s.indexOf(normal(c.n))===0;});
-    if(!county)return {error:'未辨識縣市，請填完整縣市名稱；目前資料未收錄的縣市不推估。'};
+    if(!county){
+      var known=['臺北市','新北市','桃園市','臺中市','臺南市','高雄市','基隆市','新竹市','嘉義市','新竹縣','苗栗縣','彰化縣','南投縣','雲林縣','嘉義縣','屏東縣','宜蘭縣','花蓮縣','臺東縣','澎湖縣','金門縣','連江縣'].find(function(n){return s.indexOf(n)===0;});
+      return {error:known ? known+'：資料期間內沒有成交可列入本工具（可辨識門牌的住宅房地）。僅保留最近 8 季，不代表未售出或沒有價值；不推估行情。' : '未辨識縣市，請填完整縣市名稱；目前資料未收錄的縣市不推估。'};
+    }
     var rest=s.slice(normal(county.n).length);
     var district=county.d.slice().sort(function(a,b){return b.n.length-a.n.length;}).find(function(d){return rest.indexOf(normal(d.n))===0;});
     if(!district)return {error:'未辨識行政區或此區未查得可用住宅成交；請確認完整鄉鎮市區名稱。資料僅含保留期間有可辨識門牌的住宅房地。'};

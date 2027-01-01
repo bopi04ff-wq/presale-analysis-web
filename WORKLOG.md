@@ -1,5 +1,16 @@
 # 工作紀錄（最新在最上面）
 
+## 2027-01-01 Codex：115S4 換季覆蓋修復（未提交／未推送）
+- 基底 main / 7847db5。先在 `%TEMP%/presale-ci-repro` 重現 10_check 失敗：114S1～115S4 有 21 縣市、350 行政區、271,087 筆中古成交，連江無可列住宅成交。
+- `resale_coverage.py` 統一部署及 unittest 覆蓋規則：本島 19 縣市逐一必備；金門／澎湖／連江可缺席。理由：離島交易稀少可為零，但主要市場不能靠其他縣市補足數量。未知／重複代碼、空縣市索引仍擋；原筆數、至少 300 行政區及 300 MB 上限保留。
+- 報告地址辨識區分「已知縣市沒有可列成交」與「未辨識縣市」，提示資料期間、8 季限制及不推估；首頁、舊行政區／門牌連結與收藏已有缺資料提示，新增雙尺寸回歸確認收藏不刪除、沒有失敗資料請求，之後可繼續查其他地址。
+- 掃描 scripts／tests／app／workflow：移除全台驗收腳本的固定 22 縣市要求；未發現固定 351 行政區執行斷言。下載測試的 22 檔及固定季別是自建 ZIP／合成案例，不依賴當期成交，保留。歷史驗證文件與 04_make_report 的舊版敘述不屬於部署門檻，未擴大改寫。瀏覽器樣本改依當期可用成交挑選，缺字測試不再假定第一棟一定有乾淨成交。
+- 另重現本機換季殘留解壓目錄會混入第 9 季：02 建庫只讀最新 8 個有效季度目錄，原始資料不刪；合成 9 季測試驗證預售、成屋、車位、土地四表皆排除過期季度。先紅後綠，另逐一驗證本島任一縣市缺失仍拒絕部署。
+- 實測位置 `%TEMP%/presale-ci-repro`；主工作區全部 12 個程式／測試／設定異動檔與 clone 核對一致。使用本機 Python 3.14.4（實際執行檔 `C:/Users/User/AppData/Local/Python/pythoncore-3.14-64/python.exe`），Node 24.15.0；`NODE_PATH=C:/Dev/presale-analysis/node_modules` 沿用既有套件。
+- PASS：`python -X utf8 scripts/10_check.py`，預售 85,478 筆／4,748 建案、中古 271,087 筆／350 區、部署 264,798,915 bytes；`python -X utf8 -B -m unittest discover -s tests`，22 項；`npm run test:browser` 全套 13 支腳本，最終完整重跑退出碼 0，含 375／1440px 缺資料回歸。最終瀏覽器紀錄在 `%TEMP%/presale-ci-repro/browser-verification.log`。
+- 額外 PASS：`node scripts/report_nationwide_acceptance.cjs <repo外目錄>`，21 縣市 × 375／1440px 共 42 組查詢、舊連結及 JSON 身分核對；畫面與詳細證據僅存 `%TEMP%/presale-coverage-acceptance`，不放公開 repo。`git diff --check` 通過。
+- 限制：開工 `git pull --ff-only` 被 `.git/FETCH_HEAD` 唯讀權限拒絕；rules-sync preflight 的規則鎖也不可寫，沒有偽造 receipt 或重試繞過。未提交、未推送、未部署、未花錢；正式 GitHub Actions 及 Linux/Python 3.12 執行環境未驗，由總控提交後驗證。
+
 ## 2027-01-01 Codex：後續5～7與最終驗收完成（留工作區）
 - 首頁單一地址搜尋，預售／中古／收藏統一導覽與操作尺寸；報告四步、進階收合、必填4→1，同任務操作7→6。舊hash與收藏格式保留；指南、長說明收合，關鍵告知／樣本品質不隱藏。決定與各頁字數見REPORT_UX_DECISIONS／REPORT_UX_COUNTS。
 - 修復審查找到的Enter查詢藏在下一步、來源提示過期；新增來源頁溢出也已修正。原12組回歸、補充210次、Python18、22縣市44組、新定位6組、四步／完整旅程與獨立審查通過。
