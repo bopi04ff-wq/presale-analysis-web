@@ -12,10 +12,10 @@
   function normal(s) { return String(s || '').normalize('NFKC').replace(/台/g,'臺').replace(/\s/g,''); }
   function tag(text,kind) { return '<span class="tag '+(kind || '')+'">'+esc(text)+'</span>'; }
   function tags(flags) { return Object.keys(FLAGS).filter(function(k){return flags & k;}).map(function(k){return tag(FLAGS[k],(k & INFO) ? 'info' : 'warn');}).join(''); }
-  function readCases() {
+  function readCases(live) {
     skippedPre = 0; skippedOther = 0;
     try {
-      var saved = JSON.parse(localStorage.getItem('ps_case_notes_v1') || '{}');
+      var saved = live || JSON.parse(localStorage.getItem('ps_case_notes_v1') || '{}');
       if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return [];
       return Object.keys(saved).filter(function(k){
         var c=saved[k], s=c && c.snapshot;
@@ -138,7 +138,7 @@
     var main=primaryCase() || cases[0], code=main.q.districtCode;
     if (!/^d_[0-9a-f]{16}$/.test(code || '')) { tableMessage='成交缺少行政區快照，無法建立總表；請回原門牌重新納入。';status.textContent=tableMessage;draw();return; }
     tableMessage='總表資料載入中…';status.textContent=tableMessage;draw();
-    Promise.all(['data/r/'+code+'.json','data/r/index.json'].map(function(u){return fetch(u).then(function(r){if(!r.ok)throw new Error('load');return r.json();});})).then(function(res){
+    Promise.all(['data/r/'+code+'.json','data/r/index.json'].map(window.ReportSearch.get)).then(function(res){
       if(version!==tableVersion)return;
       var selected=res[0].find(function(b){return b.id===main.q.buildingId;});
       tableType=String(main.t.buildingType || (selected && selected.ty) || '').split(/[（(]/)[0];
@@ -160,9 +160,9 @@
     form.elements.high.setCustomValidity(val('low') && val('high') && Number(val('high'))<Number(val('low')) ? '上限不得低於下限。' : '');
     document.getElementById('eligibility').textContent='可計入出價樣本 '+available.length+' 筆；需同址，或同街且樓層／坪數／屋齡至少一項相近。';
   }
-  function refreshCases() {
-    cases=readCases();
-    document.getElementById('picked').innerHTML=(cases.length ? '<p>已納入 <b>'+cases.length+'</b> 筆中古成交。</p>' : '<p><b>還沒有納入任何中古成交。</b> <a href="index.html#r">先去查行情</a></p>')+(skippedPre ? '<p>預售成交 '+skippedPre+' 筆未納入報告；本報告只支援中古屋。</p>' : '')+(skippedOther ? '<p>另有 '+skippedOther+' 筆資料不完整，未納入；請回原頁重新選取。</p>' : '');
+  function refreshCases(live) {
+    cases=readCases(live);
+    document.getElementById('picked').innerHTML=(cases.length ? '<p>已納入 <b>'+cases.length+'</b> 筆中古成交。</p>' : '<p><b>還沒有納入任何中古成交。</b> 請在下方輸入完整門牌查詢，或<a href="index.html#r">回網站查行情</a>。</p>')+(skippedPre ? '<p>預售成交 '+skippedPre+' 筆未納入報告；本報告只支援中古屋。</p>' : '')+(skippedOther ? '<p>另有 '+skippedOther+' 筆資料不完整，未納入；請回原頁重新選取。</p>' : '');
     if(!val('road') && cases.length)form.elements.road.value=roadOf(address(cases[0]));
     form.elements.confirm.checked=false;refreshControls();loadTable();
   }
@@ -170,18 +170,19 @@
     var saved={};try{saved=JSON.parse(localStorage.getItem('ps_report_subject_v1') || '{}') || {};}catch(e){}
     Object.keys(saved).forEach(function(k){var el=form.elements[k];if(el && el.type!=='checkbox' && el.type!=='file' && k!=='primary')el.value=String(saved[k]);});
     refreshCases();
+    window.ReportSearch.init(form.elements.address,function(){refreshCases(window.TransactionFilter.getCases());});
     if(saved.primary){form.elements.primary.value=String(saved.primary);loadTable();}
     form.addEventListener('input',function(e){
-      if(e.target.id==='photos')return;
+      if(e.target.id==='photos' || e.target.closest('#lookup'))return;
       if(e.target.name!=='confirm')form.elements.confirm.checked=false;
       refreshControls();save();
       if(e.target.name==='road' || e.target.name==='primary')loadTable();else draw();
     });
     form.addEventListener('submit',function(e){e.preventDefault();});
     document.getElementById('photos').addEventListener('change',function(e){photos.forEach(URL.revokeObjectURL);photos=Array.from(e.target.files).filter(function(f){return /^image\//.test(f.type);}).map(function(f){return URL.createObjectURL(f);});draw();});
-    document.getElementById('reload').onclick=refreshCases;
+    document.getElementById('reload').onclick=function(){window.TransactionFilter.reloadCases();window.ReportSearch.clearCache();refreshCases();};
     document.getElementById('print').onclick=function(){if(form.reportValidity())window.print();};
-    window.addEventListener('storage',function(e){if(e.key==='ps_case_notes_v1' || e.key===null)refreshCases();});
+    window.addEventListener('storage',function(e){if(e.key==='ps_case_notes_v1' || e.key===null){window.TransactionFilter.reloadCases();refreshCases();}});
     window.addEventListener('resize',scale);
   }
   init();

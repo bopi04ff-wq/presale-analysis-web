@@ -1,0 +1,25 @@
+// Synthetic addresses only. Exact house/lane/road boundaries must not leak across groups.
+const assert = require('node:assert/strict');
+const search = require('../app/report-search.js');
+const index = {counties:[{c:'a',n:'臺北市',d:[{n:'合成區',f:'d_1234567890123456'}]}]};
+assert.equal(search.parse('臺北巿合成區測試路10號',index).district?.n,'合成區');
+const place = search.parse(' 台北市 合成區 測試路一段１２巷３弄１０號之１五樓 ',index);
+assert.equal(place.local,'測試路1段12巷3弄10號之1五樓');
+assert.equal(search.layer(place.local,'測試路一段12巷3弄10號之1'),0);
+assert.equal(search.layer(place.local,'測試路1段12巷3弄10號'),1);
+assert.equal(search.layer(place.local,'測試路1段12巷3弄100號'),1);
+assert.equal(search.layer(place.local,'測試路1段12巷4弄10號'),2);
+assert.equal(search.layer(place.local,'測試路1段120巷3弄10號'),2);
+assert.equal(search.layer(place.local,'測試路二段12巷3弄10號'),3);
+assert.equal(search.layer(place.local,'另一街10號'),3);
+assert.equal(search.layer('合成村10號三樓','合成村10號'),0);
+assert.equal(search.layer('合成村10號','合成村100號'),3);
+assert.equal(search.layer('合成路10號','合成路10號之1'),2);
+assert.equal(search.layer('合成路10之1號','合成路10之2號'),2);
+assert.equal(search.layer('合成路十號','合成路10號'),0);
+assert.equal(search.layer('合成路10號','合成里1鄰合成路10號'),0);
+assert.match(search.parse('測試路10號',index).error,/縣市/);
+assert.match(search.parse('臺北市未列區測試路10號',index).error,/行政區/);
+assert.match(search.parse('臺北市合成區',index).error,/門牌/);
+assert.match(search.parse('臺北市合成區測試路',index).error,/門牌/);
+console.log('PASS address normalization and disjoint layers');

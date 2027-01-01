@@ -1,4 +1,4 @@
-# 中古屋（六都）網頁資料：app/data/r/index.json（縣市→行政區摘要）＋ app/data/r/<縣市代碼>_<區序>.json（每行一棟建築，含逐筆成交與轉手配對）
+# 中古屋（全台）網頁資料：app/data/r/index.json（縣市→行政區摘要）＋ app/data/r/d_<固定代碼>.json（每行一棟建築，含逐筆成交與轉手配對）
 import sqlite3, json, os, sys, shutil, collections, hashlib, statistics as st, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from resale_common import *

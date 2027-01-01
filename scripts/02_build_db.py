@@ -31,7 +31,7 @@ for sdir in sorted(glob.glob(os.path.join(EXT, "*"))):
             assert hdr == tables[tname], (p, hdr)
             con.executemany("INSERT INTO %s VALUES (%s)" % (tname, ",".join("?" * (len(hdr) + 3))),
                             [[season, code, cm.get(code, code)] + [(x.strip() if x is not None else None) for x in r] for r in rows if len(r) == len(hdr)])
-# 中古屋（成屋買賣，六都）
+# 中古屋（成屋買賣，全台）
 for sdir in sorted(glob.glob(os.path.join(EXT, "*"))):
     season = os.path.basename(sdir); cm = {}
     with open(os.path.join(sdir, "manifest.csv"), encoding="utf-8-sig") as fh:

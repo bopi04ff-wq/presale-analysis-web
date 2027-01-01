@@ -1,4 +1,4 @@
-// 中古屋（六都）：資料來自 data/r/index.json 與 data/r/<縣市代碼>_<區序>.json
+// 中古屋（全台）：資料來自 data/r/index.json 與 data/r/d_<固定代碼>.json
 (function () {
   'use strict';
   var R = { idx: null, districts: {}, shards: {}, searchShards: {}, searchLoading: {}, searchQ: '', searchCounty: '', searchAge: 'all', searchShown: 40, searchVersion: 0, q: '', age: 'all', ty: '全部', sort: 'cnt', shown: 40, cmp: [], legacyNotice: false, bt: { tab: 'trend', excl: true, listN: 60 } };
@@ -6,7 +6,7 @@
   var INFO = 4096 | 8192 | 16384;   // 只提醒、不排除
   function P() { return window.PS; }
   function seg(cur) {
-    return '<nav class="seg" aria-label="資料類型"><a href="#" ' + (cur === 'pre' ? 'aria-current="page"' : '') + '>預售屋</a><a href="#r" ' + (cur === 'res' ? 'aria-current="page"' : '') + '>中古屋（六都）</a></nav>';
+    return '<nav class="seg" aria-label="資料類型"><a href="#" ' + (cur === 'pre' ? 'aria-current="page"' : '') + '>預售屋</a><a href="#r" ' + (cur === 'res' ? 'aria-current="page"' : '') + '>中古屋（全台）</a></nav>';
   }
   function tags(f) {
     var o = ''; Object.keys(FN).forEach(function (k) { if (f & k) o += '<span class="tag' + ((k & INFO) ? '' : ' flag') + '">' + FN[k] + '</span>'; }); return o;
@@ -164,8 +164,8 @@
 
   /* ---------- 首頁：縣市 → 行政區 ---------- */
   function home() {
-    var p = P(), m = R.idx.meta, ms = m.months, h = seg('res') + '<h1>中古屋行情：搜尋門牌或選行政區</h1><p class="lede">六都（臺北、新北、桃園、臺中、臺南、高雄）共 ' + p.n0(m.rows) + ' 筆住宅成屋成交，交易日 ' + p.ml(ms[0]) + ' 起。中古屋登記資料沒有社區名稱，所以依行政區與門牌整理；預售屋首次登記、車位單賣已不計入。</p>';
-    h += '<div class="row"><label for="rglobalcounty">搜尋範圍</label><select id="rglobalcounty" aria-label="搜尋縣市"><option value="">全部六都</option>' + R.idx.counties.map(function (c) { return '<option value="' + p.esc(c.c) + '"' + (R.searchCounty === c.c ? ' selected' : '') + '>' + p.esc(c.n) + '</option>'; }).join('') + '</select><select id="rglobalage" aria-label="搜尋屋齡">' + ageOptions(R.searchAge) + '</select></div><p class="note">可先選縣市，只載入該縣市的門牌資料。屋齡依完工年份估算；不詳者可選「屋齡不詳」。門牌僅包含資料期間有成交者。</p><div class="search"><input id="rglobalq" type="search" placeholder="搜尋路名或門牌，如德惠街12號" value="' + p.esc(R.searchQ) + '" aria-label="搜尋路名或門牌"></div><div id="rsearchresults" aria-live="polite"></div><div id="rdistricts">';
+    var p = P(), m = R.idx.meta, ms = m.months, h = seg('res') + '<h1>中古屋行情：搜尋門牌或選行政區</h1><p class="lede">全台有資料的縣市共 ' + p.n0(m.rows) + ' 筆住宅成屋成交，交易日 ' + p.ml(ms[0]) + ' 起。中古屋登記資料沒有社區名稱，所以依行政區與門牌整理；預售屋首次登記、車位單賣已不計入。</p>';
+    h += '<div class="row"><label for="rglobalcounty">搜尋範圍</label><select id="rglobalcounty" aria-label="搜尋縣市"><option value="">全部全台</option>' + R.idx.counties.map(function (c) { return '<option value="' + p.esc(c.c) + '"' + (R.searchCounty === c.c ? ' selected' : '') + '>' + p.esc(c.n) + '</option>'; }).join('') + '</select><select id="rglobalage" aria-label="搜尋屋齡">' + ageOptions(R.searchAge) + '</select></div><p class="note">可先選縣市，只載入該縣市的門牌資料。屋齡依完工年份估算；不詳者可選「屋齡不詳」。門牌僅包含資料期間有成交者。</p><div class="search"><input id="rglobalq" type="search" placeholder="搜尋路名或門牌，如德惠街12號" value="' + p.esc(R.searchQ) + '" aria-label="搜尋路名或門牌"></div><div id="rsearchresults" aria-live="polite"></div><div id="rdistricts">';
     R.idx.counties.forEach(function (c) {
       h += '<h2 style="font-size:18px;margin:18px 0 6px">' + p.esc(c.n) + '</h2><div class="list">';
       c.d.forEach(function (d) {

@@ -1,0 +1,95 @@
+// Address input stays in the browser. Requests use only fixed district filenames.
+(function (root) {
+  'use strict';
+  function normal(value) {
+    return String(value || '').normalize('NFKC').replace(/台/g,'臺').replace(/巿/g,'市').replace(/\s/g,'').replace(/[〇零一二三四五六七八九十百千]+(?=[段巷弄號])/g,function(s){
+      var digit=0,total=0,nums='零一二三四五六七八九';
+      if(!/[十百千]/.test(s))return s.replace(/[〇零一二三四五六七八九]/g,function(c){return c==='〇' ? '0' : nums.indexOf(c);});
+      s.split('').forEach(function(c){var unit={十:10,百:100,千:1000}[c];if(unit){total+=(digit || 1)*unit;digit=0;}else digit=nums.indexOf(c);});return String(total+digit);
+    });
+  }
+  function parts(value) {
+    var s=normal(value).replace(/^.*?里(?:\d+鄰)?(?=.+(?:路|街|大道))/,'');
+    var house=s.match(/^(.+?\d+(?:之\d+)?號(?:之\d+)?)/);
+    var lane=s.match(/^(.+?\d+巷(?:\d+弄)?|.+?\d+弄)/);
+    var road=s.match(/^(.+?(?:大道|路|街)(?:\d+段)?)/);
+    return {house:house ? house[1] : '',lane:lane ? lane[1] : '',road:road ? road[1] : ''};
+  }
+  function layer(subject,address) {
+    var a=parts(subject),b=parts(address);
+    if(a.house && a.house===b.house)return 0;
+    if(a.lane && a.lane===b.lane)return 1;
+    if(a.road && a.road===b.road)return 2;
+    return 3;
+  }
+  function parse(value,index) {
+    var s=normal(value), counties=index.counties || [];
+    var county=counties.find(function(c){return s.indexOf(normal(c.n))===0;});
+    if(!county)return {error:'未辨識縣市，請填完整縣市名稱；目前資料未收錄的縣市不推估。'};
+    var rest=s.slice(normal(county.n).length);
+    var district=county.d.slice().sort(function(a,b){return b.n.length-a.n.length;}).find(function(d){return rest.indexOf(normal(d.n))===0;});
+    if(!district)return {error:'未辨識行政區或此區未查得可用住宅成交；請確認完整鄉鎮市區名稱。資料僅含保留期間有可辨識門牌的住宅房地。'};
+    var local=rest.slice(normal(district.n).length);
+    while(local.indexOf(normal(district.n))===0)local=local.slice(normal(district.n).length);
+    if(!parts(local).house)return {error:'請補齊完整門牌至「號」；若只有地號，現有資料無法對應，不推估。'};
+    return {county:county,district:district,local:local};
+  }
+  var cache=new Map();
+  function get(url) {
+    if(!cache.has(url)){
+      var request=fetch(url).then(function(r){if(!r.ok)throw Error('load');return r.json();}).catch(function(e){cache.delete(url);throw e;});
+      cache.set(url,request);
+      if(cache.size>4)cache.delete(cache.keys().next().value);
+    }
+    return cache.get(url);
+  }
+  function clearCache() { cache.clear(); }
+  function init(input,onChange) {
+    var status=document.getElementById('lookup-status'),results=document.getElementById('lookup-results'),button=document.getElementById('lookup-button');
+    var version=0, groups=[],limits=[30,30,30,30],place,index;
+    var tf=root.TransactionFilter,names=['同門牌','同巷弄（不含同門牌）','同路街（不含同巷弄）','同行政區（其他成交）'];
+    function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+    function number(n){return n==null || n==='' || !Number.isFinite(Number(n)) || Number(n)<=0 ? '未查得' : Number(n).toLocaleString('en-US',{maximumFractionDigits:1});}
+    function query(b){return {kind:'resale',districtCode:place.district.f,buildingId:b.id,county:place.county.n,district:place.district.n,building:b.a,excludeSpecial:false,filters:null};}
+    function render() {
+      var source=tf.source('resale',index.meta);
+      tf.setContext({kind:'resale',source:source,query:{kind:'resale',districtCode:place.district.f,county:place.county.n,district:place.district.n}});
+      results.innerHTML=groups.map(function(rows,i){return '<section data-layer="'+i+'" data-count="'+rows.length+'"><h3>'+names[i]+' · '+rows.length+' 筆</h3>'+(rows.length ? rows.slice(0,limits[i]).map(function(x,j){
+        var r=x.r,raw=r[14] || [],age=r[7]!=null ? Math.floor(r[0]/10000)-(r[7]+1911) : null;
+        if(age<0)age=null;
+        var flags=Object.keys(index.meta.flags || {}).filter(function(name){return index.meta.flags[name]&r[8];});
+        return '<article class="lookup-card"><strong>'+esc(raw[0] || x.b.a)+'</strong><p>'+esc(String(r[0]).replace(/^(\d{4})(\d{2})(\d{2})$/,'$1/$2/$3'))+' · '+esc(raw[9] || '樓層未查得')+'</p><p>建坪（不含車位） '+number(r[4])+' 坪 · 成交時屋齡 '+(age==null ? '未查得' : '約 '+age+' 年')+' · '+esc(raw[8] || r[11] || '型態未查得')+'</p><p>總價 '+number(r[2])+' 萬 · 單價 '+number(r[3])+' 萬／坪</p><p class="lookup-flags">'+esc(flags.join('、') || '未標記特殊交易')+'</p>'+root.DataQuality.tag(root.DataQuality.rowHasMissing(r,'resale'))+tf.caseControl(r,'resale','lookup-'+i,j,{kind:'resale',source:source,query:query(x.b)})+'</article>';
+      }).join('')+(rows.length>limits[i] ? '<button type="button" data-more="'+i+'">再顯示 30 筆</button>' : '') : '<p class="hint">未查得此層成交，不推估。'+(i===1 && !parts(place.local).lane ? '輸入門牌沒有巷弄。' : i===2 && !parts(place.local).road ? '輸入門牌沒有可辨識路街名。' : '')+'</p>')+'</section>';}).join('')+'<p class="case-storage" role="status">納入／排除與原因只存此瀏覽器；清除瀏覽器資料可能遺失。</p>';
+    }
+    function invalidate(){version++;results.innerHTML='';status.textContent='門牌已變更，請按查詢或 Enter 載入成交。';}
+    async function search() {
+      var current=++version,value=input.value;results.innerHTML='';status.textContent='正在辨識門牌並載入指定行政區…';
+      try{
+        var idx=await get('data/r/index.json');if(current!==version)return;
+        var target=parse(value,idx);if(target.error){status.textContent=target.error;return;}
+        if(!/^d_[0-9a-f]{16}$/.test(target.district.f))throw Error('district');
+        var buildings=await get('data/r/'+target.district.f+'.json');if(current!==version)return;
+        place=target;index=idx;groups=[[],[],[],[]];limits=[30,30,30,30];
+        buildings.forEach(function(b){b.r.forEach(function(r){
+          var address=normal((r[14] || [])[0] || b.a),county=normal(place.county.n),district=normal(place.district.n);
+          if(address.indexOf(county)===0)address=address.slice(county.length);
+          while(address.indexOf(district)===0)address=address.slice(district.length);
+          groups[layer(place.local,address)].push({b:b,r:r});
+        });});
+        groups.forEach(function(rows){rows.sort(function(a,b){return b.r[0]-a.r[0];});});
+        var count=groups.reduce(function(n,rows){return n+rows.length;},0),period=tf.source('resale',idx.meta).period;
+        status.textContent=place.county.n+place.district.n+' · '+(count ? '共 '+count+' 筆，分層互不重複。' : '未查得可用住宅成交，不推估。')+' 成交期間 '+period.from+'～'+period.to+'；產製 '+idx.meta.built+'。僅保留最近 8 季資料；未查得不代表沒有成交。資料來源：內政部實價登錄，政府資料開放授權條款第 1 版。';
+        render();
+      }catch(e){if(current===version)status.textContent='資料載入失敗，尚未完成查詢；請按「查詢門牌成交」重試。';}
+    }
+    tf.bindCases(results);
+    results.addEventListener('casechange',onChange);
+    results.addEventListener('click',function(e){var b=e.target.closest('[data-more]');if(b){limits[Number(b.dataset.more)]+=30;render();}});
+    input.addEventListener('input',invalidate);
+    input.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();search();}});
+    button.onclick=search;
+    root.addEventListener('storage',function(e){if(e.key==='ps_case_notes_v1' || e.key===null){tf.reloadCases();if(groups.length && results.children.length)render();}});
+  }
+  var api={normal:normal,parse:parse,layer:layer,get:get,clearCache:clearCache,init:init};
+  if(typeof module!=='undefined' && module.exports)module.exports=api;else root.ReportSearch=api;
+})(typeof window!=='undefined' ? window : globalThis);

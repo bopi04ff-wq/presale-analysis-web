@@ -10,11 +10,17 @@
 <main class="editor">
   <p><a href="index.html#r">← 回實價行情簿</a></p>
   <h1>產生行情分析書</h1>
-  <p class="hint">照片和本案資料只留在這台裝置的瀏覽器，不會上傳。相近成交請先在中古屋門牌頁的「成交明細」按「納入」。</p>
+  <p class="hint">照片和本案資料只留在這台裝置的瀏覽器，不會上傳。填完整門牌即可在下方查詢成交、逐筆納入或排除，也保留網站原有的已納入案例。</p>
   <div id="picked" role="status"></div>
   <form id="form">
     <label>案名<input name="title" required maxlength="30"></label>
     <label class="wide">完整門牌<input name="address" required maxlength="60" placeholder="縣市、行政區、路街、巷弄、號、樓"></label>
+    <div id="lookup" class="wide">
+      <button id="lookup-button" type="button">查詢門牌成交</button>
+      <p class="hint">只載入該行政區。按查詢或 Enter，自動依同門牌 → 同巷弄 → 同路街（含段）→ 同行政區列出；同門牌不代表同一戶。各層先顯示 30 筆，可繼續展開。</p>
+      <p id="lookup-status" role="status" aria-live="polite"></p>
+      <div id="lookup-results"></div>
+    </div>
     <label>開價（萬）<input name="ask" type="number" min="1" step="0.01" required></label>
     <label>權狀坪數<input name="area" type="number" min="0.01" step="0.01" required></label>
     <label>車位坪數（含在權狀內）<input name="parkArea" type="number" min="0" step="0.01"></label>
@@ -42,6 +48,9 @@
   <p class="hint">iPhone 可嘗試 Safari 分享 → 列印 → 放大預覽 → 分享 → 儲存到「檔案」。實體 iPhone 存檔尚未驗證；若紙張或背景不同，請用電腦版另存。</p>
 </main>
 <div id="deck"></div>
+<script src="data-quality.js"></script>
+<script src="transaction-filter.js"></script>
+<script src="report-search.js"></script>
 <script src="report.js"></script>
 </body>
 </html>

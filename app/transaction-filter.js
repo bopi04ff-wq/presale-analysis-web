@@ -3,10 +3,14 @@
   'use strict';
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>\"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   var caseStore = Object.create(null), storageOK = true, currentContext = null, viewSnapshots = Object.create(null);
+  function reloadCases() {
+  caseStore = Object.create(null);
   try {
     var saved = JSON.parse(localStorage.getItem('ps_case_notes_v1') || '{}');
     if (saved && typeof saved === 'object' && !Array.isArray(saved)) Object.keys(saved).forEach(function (key) { var item = saved[key]; if (item && typeof item === 'object') caseStore[key] = { status: item.status === 'included' || item.status === 'excluded' ? item.status : '', reason: typeof item.reason === 'string' ? item.reason.slice(0, 300) : '', favorite: item.favorite === true, snapshot: item.snapshot && item.snapshot.identity && item.snapshot.transaction && item.snapshot.source && item.snapshot.query ? item.snapshot : null }; });
   } catch (e) { storageOK = false; }
+  }
+  reloadCases();
   function caseKey(r, kind) {
     var id = kind === 'pre' ? r[16] : r[13];
     return Array.isArray(id) && id.length === 3 && id.every(function (x) { return typeof x === 'string' && x.length; }) ? JSON.stringify([kind].concat(id)) : null;
@@ -79,10 +83,10 @@
     };
     el.addEventListener('casechange', refresh); refresh();
   }
-  function caseControl(r, kind, prefix, i) {
+  function caseControl(r, kind, prefix, i, context) {
     var key = caseKey(r, kind); if (!key) return '交易識別資料不足，無法安全註記';
-    var item = caseStore[key] || { status:'', reason:'' }, name = prefix + '-' + i, candidate = snapshot(r, kind, prefix);
-    if (candidate) { viewSnapshots[key + '|' + prefix] = candidate; if (caseStore[key] && !item.snapshot) { candidate.query = {kind:kind, originalSelectionContextAvailable:false, recoveredFrom:currentContext.query}; item.snapshot = candidate; persistCases(); } }
+    var item = caseStore[key] || { status:'', reason:'' }, name = prefix + '-' + i, candidate = snapshot(r, kind, prefix, context);
+    if (candidate) { viewSnapshots[key + '|' + prefix] = candidate; if (caseStore[key] && !item.snapshot) { candidate.query = {kind:kind, originalSelectionContextAvailable:false, recoveredFrom:(context || currentContext).query}; item.snapshot = candidate; persistCases(); } }
     return '<div class="case-control" data-case-key="' + esc(key) + '" data-case-origin="' + prefix + '"><fieldset><legend class="sr-only">本筆納入或排除</legend><label><input type="radio" name="' + name + '" value="included" data-case-status' + (item.status === 'included' ? ' checked' : '') + '>納入</label><label><input type="radio" name="' + name + '" value="excluded" data-case-status' + (item.status === 'excluded' ? ' checked' : '') + '>排除</label></fieldset><label>原因<input type="text" maxlength="300" data-case-reason value="' + esc(item.reason) + '"></label><button type="button" data-case-favorite aria-pressed="' + !!item.favorite + '">' + (item.favorite ? '已收藏案例' : '收藏案例') + '</button> <button type="button" data-case-clear>清除註記</button></div>';
   }
   function bindCases(el) {
@@ -170,4 +174,7 @@
     form.querySelector('[data-reset-filters]').onclick = function () { state.filters = {}; redraw(); };
   }
   window.TransactionFilter = { filter:filtered, render:render, bind:bind, table:table, similar:similar, subjectView:subjectView, bindSubject:bindSubject, bindCases:bindCases, setContext:setContext, exportView:exportView, bindExport:bindExport, getCases:function () { return JSON.parse(JSON.stringify(caseStore)); }, setFavorite:function (key, value) { var item = caseStore[key]; if (!item) return; item.favorite = value; if (!item.favorite && !item.status && !item.reason) delete caseStore[key]; return persistCases(); }, removeCase:function (key) { delete caseStore[key]; return persistCases(); } };
+  window.TransactionFilter.caseControl = caseControl;
+  window.TransactionFilter.source = legacySource;
+  window.TransactionFilter.reloadCases = reloadCases;
 })();

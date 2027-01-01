@@ -7,8 +7,15 @@ pre = json.load(open(os.path.join(APP, "index.json"), encoding="utf-8"))["meta"]
 res = json.load(open(os.path.join(APP, "r", "index.json"), encoding="utf-8"))
 dists = sum(len(c["d"]) for c in res["counties"])
 checks = [("預售屋筆數", pre["total"], 60000), ("預售屋建案數", pre["projects"], 3000),
-          ("中古屋筆數", res["meta"]["rows"], 140000), ("中古屋行政區數", dists, 140)]
+          ("中古屋筆數", res["meta"]["rows"], 220000), ("中古屋行政區數", dists, 300)]
 bad = False
+coverage = {c['c'] for c in res['counties']} == set('abcdefghijkmnopqtuvwxz') and len(res['counties']) == 22
+print('全台 22 縣市覆蓋', 'OK' if coverage else '異常')
+bad |= not coverage
+deploy_bytes = sum(os.path.getsize(os.path.join(base, name)) for base, _, files in os.walk(os.path.dirname(APP)) for name in files)
+size_ok = deploy_bytes < 250_000_000  # 留足遠低於 1 GB 的餘裕
+print('部署總大小', deploy_bytes, 'bytes（上限 250 MB）', 'OK' if size_ok else '異常')
+bad |= not size_ok
 codes = [d["f"] for c in res["counties"] for d in c["d"]]
 stable_codes = all(d["f"] == district_code(c["n"], d["n"]) for c in res["counties"] for d in c["d"])
 stable_codes = stable_codes and len(codes) == len(set(codes))

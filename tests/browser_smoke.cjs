@@ -458,7 +458,7 @@ async function run() {
       await retryPage.locator('#rsearchretry').click();
       await retryPage.locator('#rsearchresults a[href="#r-' + district.f + '-' + building.id + '"]').waitFor({ timeout:30000 });
       assert.equal(attempts, 2); assert.deepEqual(retryErrors, []); await retryContext.close();
-      // Six-county progress advances as individual indexes finish.
+      // Nationwide progress advances as individual indexes finish.
       const allContext = await browser.newContext({ viewport: { width, height: 850 } });
       const allPage = await allContext.newPage(), allErrors = [], pending = [], allRequests = []; let allowAll = false, firstReady;
       allPage.on('pageerror', error => allErrors.push(error.message));
@@ -466,14 +466,14 @@ async function run() {
       const firstRequest = new Promise(resolve => { firstReady = resolve; });
       await allContext.route('**/data/r/search-v2-*.json', async route => { allRequests.push(route.request().url()); if (!allowAll) await new Promise(resolve => { pending.push(resolve); firstReady(); }); await route.continue(); });
       await allPage.goto(base + '#r'); await allPage.locator('#rglobalq').fill('不存在的搜尋字串xyz');
-      await allPage.waitForFunction(() => document.querySelector('#rsearchresults progress')?.getAttribute('max') === '6');
-      assert((await allPage.locator('#rsearchresults').innerText()).includes('0／6'));
+      await allPage.waitForFunction(n => document.querySelector('#rsearchresults progress')?.getAttribute('max') === String(n), resale.counties.length);
+      assert((await allPage.locator('#rsearchresults').innerText()).includes('0／'+resale.counties.length));
       await firstRequest; pending[0]();
-      await allPage.waitForFunction(() => document.querySelector('#rsearchresults')?.textContent.includes('1／6'));
+      await allPage.waitForFunction(n => document.querySelector('#rsearchresults')?.textContent.includes('1／'+n), resale.counties.length);
       allowAll = true; pending.slice(1).forEach(resolve => resolve());
       await allPage.locator('#rsearchclear').waitFor({timeout:30000});
-      assert.equal(allRequests.length, 6); assert.deepEqual(allErrors, []); await allContext.close();
-      console.log('PASS browser ' + width + 'px: scoped search, six-county progress, shared request, empty state and retry');
+      assert.equal(allRequests.length, resale.counties.length); assert.deepEqual(allErrors, []); await allContext.close();
+      console.log('PASS browser ' + width + 'px: scoped search, nationwide progress, shared request, empty state and retry');
 
       // Missing-character warnings retain the source text and follow cases into export and favorites.
       const qualityContext = await browser.newContext({ viewport: { width, height: 850 } });

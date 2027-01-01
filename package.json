@@ -2,8 +2,8 @@
   "name": "presale-analysis-web",
   "private": true,
   "scripts": {
-    "test:browser": "node tests/browser_smoke.cjs && node tests/report_browser.cjs",
-    "test:report": "node tests/report_browser.cjs"
+    "test:browser": "node tests/browser_smoke.cjs && node tests/report_browser.cjs && node tests/report_address.cjs && node tests/report_search_browser.cjs",
+    "test:report": "node tests/report_browser.cjs && node tests/report_address.cjs && node tests/report_search_browser.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"
