@@ -2,7 +2,7 @@
 (function(){
   'use strict';
   var g=window.ReportGeo,esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
-  var enabled=false,subject='',groups=[],points={},data=null,dataError=false,callback=function(){},center=[23.7,121],zoom=8,version=0;
+  var enabled=false,automatic=false,subject='',groups=[],points={},data=null,dataError=false,callback=function(){},center=[23.7,121],zoom=8,version=0;
   var categories=[['school','學校'],['medical','醫療院所'],['pharmacy','藥局'],['post','郵局'],['station','車站'],['park','公園'],['market','市場']];
   var el=function(id){return document.getElementById(id);};
   function key(a){return g.house(a) || String(a || '').trim();}
@@ -10,7 +10,7 @@
   function save(){try{localStorage.setItem('ps_report_points_v1',JSON.stringify(points));}catch(e){el('geo-status').textContent+='；此瀏覽器無法保存位置，重新整理後需重新設定。';}}
   function target(){return el('geo-target').value || key(subject);}
   function selected(){return points[target()] || null;}
-  function focusTarget(){var p=selected(),view=g.areaView(target(),data && data.places);if(p){center=p.point;zoom=16;}else if(view){center=view.center;zoom=view.zoom;}else{center=[23.7,121];zoom=8;}}
+  function focusTarget(){var p=selected(),view=g.areaView(target(),data && data.places,automatic);if(p){center=p.point;zoom=16;}else if(view){center=view.center;zoom=view.zoom;}else{center=[23.7,121];zoom=8;}}
   function store(p,source){if(!target()){el('geo-status').textContent='請先填完整門牌至號，再指定位置。';return;}points[target()]={point:p,source:source,date:new Date().toLocaleDateString('sv-SE')};center=p;zoom=Math.max(zoom,16);renderEditor();save();callback();}
   function update(address,table,cases){
     var old=key(subject);subject=address;
@@ -43,9 +43,10 @@
   }
   function hydrate(root){root.querySelectorAll('.report-map').forEach(function(box){var imgs=Array.from(box.querySelectorAll('.map-tile')),state=box.querySelector('.map-state');if(!state)return;var check=function(){var pending=imgs.filter(i=>!i.complete),bad=imgs.filter(i=>i.complete && !i.naturalWidth);state.textContent=bad.length?'底圖載入失敗，僅供點位示意':pending.length?'底圖載入中…':'';state.hidden=!state.textContent;};imgs.forEach(function(i){i.onload=check;i.onerror=check;});check();});}
   function subjectMarker(){var p=location(subject);return {point:p && p.point,subject:true,title:'本案｜'+(p?p.source:'未查得')};}
-  function subjectHTML(){var p=location(subject);if(!p || !enabled)return '';return '<div class="visual-label">本案位置｜'+esc(p?p.source:'未查得')+'</div>'+mapHTML([subjectMarker()],660,260)+'<p class="geo-caption">'+(p?'位置日期 '+esc(p.date)+'；請核對實際建物位置。':'座標未查得，不推估位置或距離。')+'</p>';}
+  function subjectHTML(){var p=location(subject),view=automatic&&!p?g.areaView(subject,data&&data.places,automatic):null;if(!enabled||!p&&!view)return '';return '<div class="visual-label">'+(p?'本案位置｜'+esc(p.source):'行政區概略視野，並非本案位置')+'</div>'+mapHTML(p?[subjectMarker()]:[],660,260,view)+'<p class="geo-caption">'+(p?'位置日期 '+esc(p.date)+'；請核對實際建物位置。':'座標未查得，不推估位置或距離。')+'</p>';}
   function distributionPages(page){
-    if(!enabled || (!location(subject) && !groups.some(gr=>location(gr.key))))return [];
+    if(!enabled)return [];
+    if(!location(subject)&&!groups.some(gr=>location(gr.key))){var view=automatic?g.areaView(subject,data&&data.places,automatic):null;if(!view)return [];return [page('02 成交與出價建議','行政區參考','<h2>成交範圍｜'+esc(view.district)+'</h2><p class="sub">門牌座標未查得；僅顯示行政區概略視野，並非本案或成交位置。</p>'+mapHTML([],1396,470,view)+'<p class="geo-note">未定位圖號：'+groups.map(gr=>gr.id+'＊').join('、')+'。可在編輯區點選實際位置。</p>','distribution-page')];}
     var chunks=[];for(var i=0;i<groups.length;i+=20)chunks.push(groups.slice(i,i+20));if(!chunks.length)chunks=[[]];
     return chunks.filter(part=>location(subject)||part.some(gr=>location(gr.key))).map(function(part,i){var markers=[subjectMarker()].concat(part.map(function(gr){var p=location(gr.key);return {point:p && p.point,label:gr.id,title:gr.address,highlight:gr.highlight};})),known=part.filter(gr=>location(gr.key)).length;
       return page('02 成交與出價建議','成交位置','<h2>成交行情分布'+(i?'｜續 '+(i+1):'')+'</h2><p class="sub">本頁 '+part.length+' 個門牌，'+known+' 個已定位；同門牌共用圖號。金色為已納入成交，青綠色為本案。</p><div class="geo-layout">'+mapHTML(markers,1396,470,null,true)+'</div><p class="geo-note">圖號對照第 '+(document.querySelector('[name=rentEnabled]').checked?'06':'05')+' 章總表；＊ 表示位置未查得、未繪於地圖。'+(part.filter(gr=>!location(gr.key)).length?'未定位圖號：'+part.filter(gr=>!location(gr.key)).map(gr=>gr.id).join('、')+'。':'')+'點位來源為本地開放門牌比對或使用者指定；不代表精確戶別。</p>','distribution-page');});
@@ -81,7 +82,7 @@
   function sourcesPage(page){var all=data?data.sources:[],groups=[];for(var i=0;i<all.length;i+=6)groups.push(all.slice(i,i+6));if(!groups.length)groups.push([]);return groups.map(function(list){var missing=categories.filter(cat=>!nearest(cat[0],1).length).map(cat=>cat[1]);return page('04 生活圈與環境','資料範圍與來源','<h2>生活資料的範圍與日期</h2><p class="sub">政府資料開放授權條款第 1 版｜取用／檢查 2027-01-01。資料日期不等於目前仍營業；請向主管機關確認。</p><div class="geo-sources">'+list.map(s=>'<div><b><a href="'+esc(s.page)+'" target="_blank" rel="noopener noreferrer">'+esc(s.name)+'</a></b><span>'+esc(s.coverage)+'｜'+esc(s.date)+'</span></div>').join('')+'</div>'+(missing.length?'<p class="geo-note">未列類別：'+missing.join('、')+'。'+(dataError?'生活資料載入失敗，請回編輯畫面重載。':!data?'生活資料載入中。':'本次資料未涵蓋此行政區，或無範圍內可定位紀錄；不代表附近沒有設施。')+'</p>':'')+'<p class="geo-note">門牌：桃園市、臺南市及新竹市政府開放門牌快照，人工點位僅供參考；其他位置由使用者指定。<br>底圖：國土測繪中心 EMAP，線上圖磚依當次取用，不預載或大量下載。地圖可關閉；清單仍可閱讀。無座標的學校與設施僅列同行政區名錄。</p>','geo-sources-page');});}
   function renderEditor(){
     var p=selected();el('geo-status').textContent=p?'位置：'+p.source+'｜'+p.point.map(n=>n.toFixed(6)).join(', ')+'｜'+p.date:'位置未查得。';
-    if(!p && enabled){var view=g.areaView(target(),data && data.places);el('geo-status').textContent+=view?' 概略視野，並非本案。':' 尚無概略視野。';}
+    if(!p && enabled){var view=g.areaView(target(),data && data.places,automatic);el('geo-status').textContent+=view?' 概略視野，並非本案。':' 尚無概略視野。';}
     el('geo-controls').hidden=!enabled;
     if(!enabled)return;
     var canvas=el('geo-canvas'),w=Math.max(250,Math.floor(canvas.clientWidth || 700));
@@ -115,4 +116,5 @@
   async function loadData(){dataError=false;try{data=await window.ReportSearch.get('report-data/places.json');}catch(e){dataError=true;data=null;}el('geo-data-status').textContent=dataError?'生活資料載入失敗，請重試。':'';if(enabled){focusTarget();renderEditor();}callback();}
   async function readyToPrint(){var imgs=Array.from(document.querySelectorAll('#deck .map-tile'));await Promise.all(imgs.map(i=>i.complete?Promise.resolve():new Promise(r=>{var t=setTimeout(r,8000);var done=function(){clearTimeout(t);r();};i.addEventListener('load',done,{once:true});i.addEventListener('error',done,{once:true});})));hydrate(document.getElementById('deck'));}
   window.ReportMap={init:init,update:update,subjectHTML:subjectHTML,distributionPages:distributionPages,lifePages:lifePages,sourcesPage:sourcesPage,mapNumber:mapNumber,hydrate:hydrate,readyToPrint:readyToPrint,rentalPages:rentalPages,isLoading:function(){return !data&&!dataError;}};
+  window.ReportMap.auto=async function(){automatic=true;enabled=true;el('geo-enable').textContent='關閉線上底圖';await autoLocate();focusTarget();renderEditor();callback();};
 })();

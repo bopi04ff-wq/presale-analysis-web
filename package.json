@@ -6,6 +6,8 @@
     "test:report": "node tests/report_browser.cjs && node tests/report_address.cjs && node tests/report_search_browser.cjs && node tests/report_auto_search.cjs && node tests/report_geo.cjs && node tests/report_map_browser.cjs && node tests/report_rent.cjs && node tests/report_extensions_browser.cjs && node tests/report_listings.cjs && node tests/report_pptx.cjs && node tests/report_life_browser.cjs && node tests/report_corrections.cjs",
     "test:full": "npm run test:browser && node tests/report_state_regressions.cjs && node tests/remaining_actions.cjs && node tests/report_area_view.cjs && node tests/report_area_browser.cjs && node tests/report_wizard.cjs && node tests/report_journey.cjs && node tests/report_full_browser.cjs && node tests/site_full_regressions.cjs",
     "test:site": "node tests/site_full_regressions.cjs --journeys",
+    "test:one-address": "node tests/one_address.cjs && node tests/one_address_browser.cjs && node tests/home_entry.cjs",
+    "test:one-address:acceptance": "node tests/one_address_acceptance.cjs",
     "test:ui-a": "node tests/ui_a_browser.cjs && node tests/ui_a_states.cjs && node tests/ui_a_revision.cjs"
   },
   "devDependencies": {

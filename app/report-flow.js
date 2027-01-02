@@ -39,7 +39,7 @@
   nav.onclick=function(e){var b=e.target.closest('[data-step]');if(b)go(Number(b.dataset.step));};
   document.getElementById('flow-prev').onclick=e=>{if(e.detail<2)go(Math.max(1,step-1));};document.getElementById('flow-next').onclick=e=>{if(e.detail<2)go(Math.min(4,step+1));};
   form.elements.address.addEventListener('keydown',function(e){if(e.key==='Enter'){if(!form.elements.address.value.trim()){e.preventDefault();e.stopImmediatePropagation();form.elements.address.reportValidity();return;}show(2,true);}},true);
-  window.ReportFlow={validate:function(){var invalid=form.querySelector(':invalid');if(invalid)reveal(invalid);return form.reportValidity();}};
+  window.ReportFlow={show:show,selected:selected,validate:function(){var invalid=form.querySelector(':invalid');if(invalid)reveal(invalid);return form.reportValidity();}};
   // Detailed explanations stay available without competing with the main action.
   form.querySelectorAll('p.hint:not([id])').forEach(function(p){if(p.closest('#subject-help'))return;var d=document.createElement('details');d.className='inline-help wide';d.innerHTML='<summary>資料說明</summary>';p.before(d);d.append(p);});
   var lookup=document.getElementById('lookup'),lookupHelp=lookup.querySelector('.inline-help');

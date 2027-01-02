@@ -6,7 +6,10 @@ from common import floor_of
 from district_codes import district_code
 from summary_counts import unit_summary
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "app", "data", "r"); shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
+OUT = os.environ.get("RESALE_OUTPUT") or os.path.join(ROOT, "app", "data", "r")
+if not os.environ.get("RESALE_OUTPUT"):
+    shutil.rmtree(OUT, ignore_errors=True)
+os.makedirs(OUT)
 con = sqlite3.connect(os.path.join(ROOT, "data", "presale.db")); con.row_factory = sqlite3.Row
 date_quality = {}
 allrows = load_resale(con, date_quality)
@@ -55,7 +58,7 @@ for (cc, cn, d), blds in sorted(D.items(), key=lambda kv: (kv[0][0], -sum(len(b[
             u = f(r["單價元平方公尺"]); up = round(u * PING / 1e4, 1) if u and u > 0 else None
             fl = r["_fl"]; fv = floor_of(r["移轉層次"]); fv = 0 if r["移轉層次"] in ("全", "全部") else fv
             # 備註可能含個人資料；保留由原文計算的旗標，不發布原文。
-            out_rows.append([gd(r["_d"]), fv, round((f(r["總價元"]) or 0) / 1e4), up, r["_net"], r["_lay"], round((f(r["車位總價元"]) or 0) / 1e4), by(r), fl, "", r["_rest"][:14], TYPE.get(r["建物型態"], ""), r["交易標的"], [r["season"], r["county_code"], r["編號"]], [r["土地位置建物門牌"], r["總價元"], r["單價元平方公尺"], r["建物移轉總面積平方公尺"], r["車位移轉總面積平方公尺"], r["車位總價元"], r["車位類別"], "", r["建物型態"], r["移轉層次"], r["建築完成年月"], r["交易標的"]]])
+            out_rows.append([gd(r["_d"]), fv, round((f(r["總價元"]) or 0) / 1e4), up, r["_net"], r["_lay"], round((f(r["車位總價元"]) or 0) / 1e4), by(r), fl, "", r["_rest"][:14], TYPE.get(r["建物型態"], ""), r["交易標的"], [r["season"], r["county_code"], r["編號"]], [r["土地位置建物門牌"], r["總價元"], r["單價元平方公尺"], r["建物移轉總面積平方公尺"], r["車位移轉總面積平方公尺"], r["車位總價元"], r["車位類別"], "", r["建物型態"], r["移轉層次"], r["建築完成年月"], r["交易標的"]], r.get("總樓層數", "")])
             if not (fl & EXCL):
                 cl.append(up); n_clean += 1
                 mm = r["_d"].year * 100 + r["_d"].month

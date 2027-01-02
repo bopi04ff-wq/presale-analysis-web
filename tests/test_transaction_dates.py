@@ -99,6 +99,7 @@ class TransactionDatesTests(unittest.TestCase):
             presale_rows = read('a.json')[0]['rows']
             buildings = read('r/' + res['counties'][0]['d'][0]['f'] + '.json')
             resale_rows = buildings[0]['r']
+            self.assertTrue(all(len(row) == 16 and row[15] == '' for row in resale_rows), 'missing total floors remain empty, never inferred from transferred floor')
             for rows, id_index in [(presale_rows, 16), (resale_rows, 13)]:
                 self.assertEqual(len(rows), 101)
                 self.assertEqual(rows[0][0], 20210101)

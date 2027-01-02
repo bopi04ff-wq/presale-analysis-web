@@ -151,13 +151,27 @@
   }
 
   /* ---------- 首頁 ---------- */
+  function openReport(address) {
+    try { sessionStorage.setItem('ps_one_address_request',address); }
+    catch(e) { window.alert('本機儲存不可用，請開啟報告頁填寫門牌。');return; }
+    location.href='report.html';
+  }
+  window.OpenAddressReport=openReport;
   function landing() {
     document.getElementById('dataTimes').hidden=true;document.getElementById('resaleNotice').hidden=true;
     var kind='resale',history=window.SearchHistory.read();
     $app.innerHTML='<section class="home-hero"><h1>今天要查哪一間？</h1><form id="home-search"><label class="sr-only" for="home-query">地址、路名或建案</label><div class="home-search-row"><input id="home-query" type="search" maxlength="60" placeholder="輸入地址或路名" autocomplete="off"><button>查行情</button></div></form><div class="home-mode" role="group" aria-label="查詢類型"><button type="button" data-home-kind="resale" aria-pressed="true">中古屋</button><button type="button" data-home-kind="pre" aria-pressed="false">預售屋</button></div></section>'+(history.length?'<section id="recent-searches" class="recent-searches"><div class="recent-head"><h2>最近查過</h2><button id="recent-clear" type="button">清除紀錄</button></div><ul>'+history.map((x,i)=>'<li><button type="button" data-recent="'+i+'"><b>'+esc(x.q)+'</b><small>'+(x.kind==='pre'?'預售屋':'中古屋')+'</small></button></li>').join('')+'</ul><p class="note" id="recent-status" role="status"></p></section>':'')+'<nav class="home-shortcuts" aria-label="快速開始"><a href="report.html"><div><b>做一份分析書給屋主</b><span>4 步驟完成</span></div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a></nav>';
     function search(q,k){if(k==='pre'){S.q=q;S.shown=40;location.hash='pre';}else{window.PSR.search(q);location.hash='r';}}
-    document.getElementById('home-search').onsubmit=function(e){e.preventDefault();var input=document.getElementById('home-query'),q=input.value.trim();search(q,kind);};
-    document.getElementById('home-query').oninput=function(e){e.target.setCustomValidity('');};
+    function completeAddress(q){var n=window.ReportSearch.normal(q);return !!window.ReportSearch.parts(n).house&&/號[地下室之B\d〇零一二三四五六七八九十百千樓層Ff,，-]*$/.test(n);}
+    function primary(q,k){if(completeAddress(q))openReport(q);else search(q,k);}
+    var input=document.getElementById('home-query');
+    document.getElementById('home-search').onsubmit=function(e){e.preventDefault();primary(input.value.trim(),kind);};
+    input.oninput=function(){input.setCustomValidity('');document.querySelector('#home-search button').textContent=completeAddress(input.value)?'出報告':'查行情';};
+    var market=document.createElement('a');market.id='home-market';market.href='#r';market.textContent='只查行情';document.getElementById('home-search').after(market);
+    market.onclick=function(e){e.preventDefault();search(input.value.trim(),kind);};
+    window.AddressSuggest(document.getElementById('home-query'));
+    var reportLink=$app.querySelector('.home-shortcuts a');reportLink.querySelector('span').textContent='一個門牌，自動完成';
+    reportLink.onclick=function(e){var q=input.value.trim();if(!q)return;e.preventDefault();openReport(q);};
     $app.querySelectorAll('[data-home-kind]').forEach(function(b){b.onclick=function(){kind=b.dataset.homeKind;$app.querySelectorAll('[data-home-kind]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));document.getElementById('home-query').placeholder=kind==='pre'?'輸入建案名稱、區域或路名':'輸入地址或路名';};});
     $app.querySelectorAll('[data-recent]').forEach(function(b){b.onclick=function(){var item=history[Number(b.dataset.recent)];search(item.q,item.kind);};});
     var clear=document.getElementById('recent-clear');if(clear)clear.onclick=function(){if(window.SearchHistory.clear())document.getElementById('recent-searches').remove();else document.getElementById('recent-status').textContent='瀏覽器無法清除紀錄，請檢查儲存設定後再試。';};

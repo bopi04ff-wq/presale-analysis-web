@@ -114,9 +114,9 @@ async function run() {
       await page.goto(base + '#r');
       await page.locator('#rglobalq').waitFor();
       await page.locator('#rglobalq').fill('不存在的合成搜尋字串xyz');
-      await page.locator('#rsearchresults .note').waitFor({ timeout: 30000 });
+      await page.locator('#rsearchresults .note').first().waitFor({ timeout: 30000 });
       await page.waitForFunction(() => document.querySelector('#rsearchresults .note').textContent.includes('資料期間內沒有成交'));
-      assert((await page.locator('#rsearchresults .note').innerText()).includes('不代表未售出或沒有價值'));
+      assert((await page.locator('#rsearchresults .note').first().innerText()).includes('不代表未售出或沒有價值'));
       await page.locator('#rglobalq').fill(building.a);
       const result = page.locator('#rsearchresults a[href="#r-' + district.f + '-' + building.id + '"]');
       await result.waitFor({ timeout: 30000 });

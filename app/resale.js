@@ -46,6 +46,19 @@
     R.searchLoading[c] = P().fetchJSON('data/r/search-v2-' + c + '.json').then(function (data) { delete R.searchLoading[c]; R.searchShards[c] = data; return data; }, function (error) { delete R.searchLoading[c]; throw error; });
     return R.searchLoading[c];
   }
+  function emptyMarket(query, entries, fixedPlace) {
+    var p=P(),parser=window.ReportSearch,q=parser.normal(query);
+    var county=fixedPlace?fixedPlace.c:R.idx.counties.find(c=>q.startsWith(parser.normal(c.n)));
+    var district=fixedPlace?fixedPlace.d:county&&county.d.find(d=>q.startsWith(parser.normal(county.n+d.n)));
+    var local=parser.localAddress(q,county&&county.n,district&&district.n),road=parser.parts(local).road;
+    var nearby=entries.filter(x=>x.count>0&&(!county||x.place.c.c===county.c)&&(!district||x.place.d.f===district.f));
+    var same=road?nearby.filter(x=>parser.parts(parser.localAddress(x.address,x.place.c.n,x.place.d.n)).road===road):[];
+    var chosen=same.length?same:district?nearby:[],label=same.length?(district?'同路段成交':'同路名成交（位置未確認）'):'附近成交（同行政區，非距離排序）';
+    return '<section class="empty-market"><p class="note">'+p.noMatches()+'</p><button type="button" class="empty-report">用此地址出報告</button><h2>'+label+'</h2><p class="note estimate-notice">以下放寬屋齡與型態條件，僅供延伸查詢，不是本門牌成交。</p>'+ (chosen.slice(0,8).map(x=>'<a class="dcard" href="'+x.href+'"><div><div class="nm">'+p.esc(x.address)+'</div><div class="meta">'+p.esc(x.place.c.n+x.place.d.n)+' · 計入 '+p.n0(x.count)+' 筆</div></div><div class="px"><b>'+p.n1(x.price)+'</b> <span>萬/坪</span></div></a>').join('')||'<p class="note">未查得同路段或可辨識行政區的成交；請補上縣市／行政區，或選區查看。</p><a href="#r">選擇行政區查行情</a>')+'</section>';
+  }
+  function bindEmptyReport(container,address) {
+    var button=container.querySelector('.empty-report');if(button)button.onclick=function(){window.OpenAddressReport(address);};
+  }
   function drawSearch() {
     var p = P(), q = normalize(R.searchQ), version = ++R.searchVersion;
     var results = document.getElementById('rsearchresults'), districts = document.getElementById('rdistricts');
@@ -90,9 +103,10 @@
       var h = '<div class="count-line">符合 ' + p.n0(total) + ' 個門牌</div><div class="list">';
       h += found.map(function (x) { var b = x.b, age = ageOf(b[4]), sc = b[7], summary = {included:sc[0],excluded:sc[1],missing:sc[2],reasons:sc[3]};
         return '<a class="dcard" href="#r-' + b[0] + '-' + b[1] + '"><div><div class="nm">' + p.esc(b[2]) + ' ' + window.DataQuality.tag(window.DataQuality.hasMissing(b[2],x.place.c.n,x.place.d.n)) + '</div><div class="meta">' + p.esc(x.place.c.n + x.place.d.n) + ' · ' + p.esc(b[3]) + ' · ' + (age === null ? '屋齡不詳' : '屋齡約 ' + age + ' 年') + '</div><div class="meta sample-counts">單價：' + p.unitCountText(summary, FN) + '</div></div><div class="px"><b>' + p.n1(b[5]) + '</b> <span>萬/坪</span></div></a>';
-      }).join('') || '<p class="note">' + p.noMatches() + ' 試試其他路名、放寬屋齡或改選縣市；也可清除搜尋後選行政區。</p><button class="more" id="rsearchclear">清除搜尋並選行政區</button>';
+      }).join('') || emptyMarket(R.searchQ,arrays.flat().map(b=>({address:b[2],place:findDist(b[0]),href:'#r-'+b[0]+'-'+b[1],price:b[5],count:b[7][0]})).filter(x=>x.place))+'<button class="more" id="rsearchclear">清除搜尋並選行政區</button>';
       h += '</div>' + (total > R.searchShown ? '<button class="more" id="rsearchmore">再顯示 40 筆（還有 ' + p.n0(total - R.searchShown) + ' 筆）</button>' : '');
       results.innerHTML = h;
+      bindEmptyReport(results,R.searchQ);
       var more = document.getElementById('rsearchmore'); if (more) more.onclick = function () { R.searchShown += 40; drawSearch(); };
       var clear = document.getElementById('rsearchclear'); if (clear) clear.onclick = function () { R.searchQ = ''; R.searchShown = 40; document.getElementById('rglobalq').value = ''; drawSearch(); };
     }).catch(function () {
@@ -230,7 +244,9 @@
     document.getElementById('rlist').innerHTML = list.slice(0, R.shown).map(function (x) {
       var b = x[0];
       return '<a class="dcard" href="#r-' + fid + '-' + b.id + '"><div><div class="nm">' + p.esc(b.a) + ' ' + window.DataQuality.tag(window.DataQuality.hasMissing(b.a,b.ty)) + '</div><div class="meta">' + p.esc(b.ty) + (b.by ? ' · ' + (b.by + 1911) + ' 年完工' : '') + ' · ' + b.t + ' 筆成交' + ((b.p.length + b.q.length) ? ' · <span class="tag mrt">' + (b.p.length + b.q.length) + ' 組轉手</span>' : '') + '</div><div class="meta sample-counts">單價：' + p.unitCountText(b.sc, FN) + '</div></div><div class="px"><b>' + p.n1(b.m) + '</b> <span>萬/坪</span></div></a>';
-    }).join('') || '<p class="note">' + p.noMatches() + '</p>';
+    }).join('') || emptyMarket(R.q,arr.map(b=>({address:b.a,place:findDist(fid),href:'#r-'+fid+'-'+b.id,price:b.m,count:b.sc.included})),findDist(fid));
+    var place=findDist(fid),query=window.ReportSearch.localAddress(R.q,place.c.n,place.d.n);
+    bindEmptyReport(document.getElementById('rlist'),place.c.n+(place.d.n===place.c.n?'':place.d.n)+query);
     document.getElementById('rmore').innerHTML = list.length > R.shown ? '<button class="more" id="rmoreb">再顯示 40 棟（還有 ' + p.n0(list.length - R.shown) + ' 棟）</button>' : '';
     var mb = document.getElementById('rmoreb'); if (mb) mb.onclick = function () { R.shown += 40; drawBList(fid, arr); };
   }

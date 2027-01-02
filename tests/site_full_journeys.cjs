@@ -37,7 +37,7 @@ const results = [];
       try {
         await page.goto(base);
         await page.locator('#home-query').fill(sample.address);
-        await page.locator('#home-search button').click();
+        await page.locator('#home-market').click();
         await page.waitForURL('**/#r-' + sample.f + '-' + sample.id);
         await page.locator('[data-t=list]').click();
         await page.locator('.transaction-table [data-case-toggle]').first().click();

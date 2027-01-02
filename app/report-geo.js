@@ -17,7 +17,7 @@
     var s=search.normal(value).replace(/^新竹市新竹市/,'新竹市');
     if(/[~～至,，、]/.test(s))return '';
     // Keep county/district identity; only discard floors after an exact house number.
-    s=s.replace(/([區鄉鎮市])[^路街段巷弄號]{1,8}里(?:\d+鄰)?(?=.+(?:路|街|大道))/,'$1');
+    s=s.replace(/([區鄉鎮市])[^縣市區鄉鎮路街段巷弄號]{1,8}里(?:\d+鄰)?(?=.+(?:路|街|大道))/,'$1');
     var m=s.match(/^(.+?\d+(?:之\d+)?號(?:之\d+)?)(?:$|(?:地下(?:室)?|B)?[\d一二三四五六七八九十百]+[樓層Ff].*)/);
     return m ? m[1] : '';
   }
@@ -36,10 +36,12 @@
   function unproject(p,z){var n=256*2**z;return [Math.atan(Math.sinh(Math.PI*(1-2*p[1]/n)))*180/Math.PI,p[0]/n*360-180];}
   function groups(rows){var m=new Map();rows.forEach(function(r){var k=house(r.address) || r.address;if(!m.has(k))m.set(k,{key:k,address:r.address,rows:[],id:String(m.size+1).padStart(2,'0')});m.get(k).rows.push(r);});return Array.from(m.values());}
   // Existing public facility coordinates give an approximate district view, never a house point.
-  function areaView(address,places){
+  function areaView(address,places,countyFallback){
     var a=search.normal(address),rows=(places || []).filter(r=>r.county && r.district && r.point && point(r.point[0],r.point[1]) && a.startsWith(search.normal(r.county+r.district)));
+    var name;
+    if(rows.length){name=rows.map(r=>search.normal(r.county+r.district)).sort((a,b)=>b.length-a.length)[0];rows=rows.filter(r=>search.normal(r.county+r.district)===name);}
+    else if(countyFallback){rows=(places||[]).filter(r=>r.county&&a.startsWith(search.normal(r.county))&&r.point&&point(r.point[0],r.point[1]));name=rows.length?search.normal(rows[0].county):'';}
     if(!rows.length)return null;
-    var name=rows.map(r=>search.normal(r.county+r.district)).sort((a,b)=>b.length-a.length)[0];rows=rows.filter(r=>search.normal(r.county+r.district)===name);
     function mid(values){values.sort((a,b)=>a-b);return Number(((values[Math.floor((values.length-1)/2)]+values[Math.ceil((values.length-1)/2)])/2).toFixed(6));}
     return {center:[mid(rows.map(r=>r.point[0])),mid(rows.map(r=>r.point[1]))],zoom:14,district:name};
   }

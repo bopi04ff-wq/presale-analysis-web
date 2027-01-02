@@ -25,7 +25,7 @@ const server=http.createServer((req,res)=>{
       page.on('request',r=>requests.push(r.url()));
       await context.route('https://**',r=>r.abort());
       await page.goto(base+'/');
-      await page.locator('#home-query').fill(address);await page.locator('#home-search button').click();
+      await page.locator('#home-query').fill(address);await page.locator('#home-market').click();
       await page.waitForFunction(()=>document.querySelector('#rsearchresults')?.textContent.includes('資料期間內沒有成交'));
       assert.match(await page.locator('#rsearchresults').innerText(),/不代表未售出或沒有價值/);
       for(const hash of ['#r-'+fid,'#r-'+fid+'-'+id]){

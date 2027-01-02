@@ -16,7 +16,7 @@
   function readCases(live) {
     skippedPre = 0; skippedOther = 0;
     try {
-      var saved = live || JSON.parse(localStorage.getItem('ps_case_notes_v1') || '{}');
+      var saved = live || (window.TransactionFilter.reportKeys()?window.TransactionFilter.getCases():JSON.parse(localStorage.getItem('ps_case_notes_v1') || '{}'));
       if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return [];
       return Object.keys(saved).filter(function(k){
         var c=saved[k], s=c && c.snapshot;
@@ -50,7 +50,7 @@
   }
   function comparison(c) {
     var out=[],t=c.t, subject=normal(val('address')), county=normal(c.q.county), dist=normal(c.q.district);
-    var samePlace=county && dist && subject.indexOf(county+dist)===0;
+    var samePlace=county && dist && subject.indexOf(county+(county===dist?'':dist))===0;
     var street=roadOf(address(c)), sameStreet=samePlace && street && street===roadOf(subject);
     var full=normal(t.address || (county+dist+address(c)));
     if (subject && full && buildingAddress(full)===buildingAddress(subject)) out.push('同址');
@@ -90,7 +90,8 @@
     else if(val('floors'))facts.push(['總樓層',val('floors')+' 樓']);
     if(val('land'))facts.push(['土地坪數',num(val('land'))+' 坪']);
     if(val('age')!=='')facts.push(['屋齡','約 '+num(val('age'),1)+' 年']);
-    return page('01 本案基本資料','', '<h2>'+esc(val('title') || '本案基本資料')+'</h2>'+(val('address')?'<p class="sub">'+esc(val('address'))+'</p>':'')+'<div class="subject-main'+(visual?'':' no-map')+'"><div>'+(val('ask')?'<p class="price-label">本案開價</p><div class="price">'+num(val('ask'))+'<small>萬元</small></div><div class="unit">'+(unit ? num(unit)+' 萬／坪' : '單價待確認')+'</div><p class="small">'+(unit ? '依輸入開價與扣車位坪數換算。' : '車位坪數、車位價不明時，不推算單價。')+'</p>':'')+(val('layout')?'<p class="small">格局：'+esc(val('layout'))+'</p>':'')+'</div>'+(visual?'<div class="subject-visual">'+visual+'</div>':'')+'</div>'+(facts.length?'<div class="facts" style="grid-template-columns:repeat('+facts.length+',1fr)">'+facts.map(function(f){return '<div><span>'+f[0]+'</span><b>'+esc(f[1])+'</b></div>';}).join('')+'</div>':'')+'<p class="small">本案資料由使用者輸入，請核對權狀與現況；不是官方估價。</p>','subject-page');
+
+    return page('01 本案基本資料','', '<h2>'+esc(val('title') || '本案基本資料')+'</h2>'+(val('address')?'<p class="sub">'+esc(val('address'))+'</p>':'')+'<div class="subject-main'+(visual?'':' no-map')+'"><div>'+(val('ask')?'<p class="price-label">本案開價</p><div class="price">'+num(val('ask'))+'<small>萬元</small></div><div class="unit">'+(unit ? num(unit)+' 萬／坪' : '單價待確認')+'</div><p class="small">'+(unit ? '依輸入開價與扣車位坪數換算。' : '車位坪數、車位價不明時，不推算單價。')+'</p>':'')+(val('layout')?'<p class="small">格局：'+esc(val('layout'))+'</p>':'')+'</div>'+(visual?'<div class="subject-visual">'+visual+'</div>':'')+'</div>'+(facts.length?'<div class="facts" style="grid-template-columns:repeat('+facts.length+',1fr)">'+facts.map(function(f){return '<div><span>'+f[0]+'</span><b>'+esc(f[1])+'</b></div>';}).join('')+'</div>':'')+'<p class="small">'+esc(form.dataset.autoFacts || '本案資料由使用者輸入，請核對權狀與現況；不是官方估價。')+'</p>','subject-page');
   }
   function balanced(items,max) {
     if (!items.length) return [];
@@ -209,9 +210,15 @@
   }
   function photoControls(){
     var box=document.getElementById('photo-details');
-    box.innerHTML=photos.map(function(u,i){return '<div class="photo-control"><img src="'+u+'" alt="照片 '+(i+1)+' 預覽"><label>照片 '+(i+1)+' 說明<input data-caption="'+i+'" maxlength="80" value="'+esc(photoCaptions[i]||'')+'"></label><button data-remove-photo="'+i+'" type="button">移除照片 '+(i+1)+'</button></div>';}).join('');
+    box.innerHTML=photos.map(function(u,i){return '<div class="photo-control" draggable="true" data-photo="'+i+'"><img src="'+u+'" draggable="false" alt="照片 '+(i+1)+' 預覽"><label>照片 '+(i+1)+' 說明<input data-caption="'+i+'" maxlength="80" value="'+esc(photoCaptions[i]||'')+'"></label><div class="photo-actions"><button data-photo-move="'+i+'" data-to="'+(i-1)+'" type="button"'+(i===0?' disabled':'')+'>往前</button><button data-photo-move="'+i+'" data-to="'+(i+1)+'" type="button"'+(i===photos.length-1?' disabled':'')+'>往後</button><button data-photo-move="'+i+'" data-to="0" type="button">設封面</button><button data-remove-photo="'+i+'" type="button">移除照片 '+(i+1)+'</button></div></div>';}).join('');
     box.oninput=function(e){if(e.target.dataset.caption!==undefined){photoCaptions[Number(e.target.dataset.caption)]=e.target.value;draw();}};
-    box.onclick=function(e){if(e.target.dataset.removePhoto!==undefined){var i=Number(e.target.dataset.removePhoto);URL.revokeObjectURL(photos[i]);photos.splice(i,1);photoCaptions.splice(i,1);photoControls();draw();}};
+    function move(from,to){if(to<0||to>=photos.length||from===to)return;photos.splice(to,0,photos.splice(from,1)[0]);photoCaptions.splice(to,0,photoCaptions.splice(from,1)[0]);photoControls();draw();}
+    box.onclick=function(e){if(e.target.dataset.removePhoto!==undefined){var i=Number(e.target.dataset.removePhoto);URL.revokeObjectURL(photos[i]);photos.splice(i,1);photoCaptions.splice(i,1);photoControls();draw();}else if(e.target.dataset.photoMove!==undefined)move(Number(e.target.dataset.photoMove),Number(e.target.dataset.to));};
+    var dragged=null;
+    box.ondragstart=function(e){var card=e.target.closest('[data-photo]');if(!card)return;dragged=Number(card.dataset.photo);e.dataTransfer.setData('text/plain',String(dragged));e.dataTransfer.effectAllowed='move';};
+    box.ondragover=function(e){if(dragged!==null)e.preventDefault();};
+    box.ondrop=function(e){e.preventDefault();var card=e.target.closest('[data-photo]');if(card&&dragged!==null)move(dragged,Number(card.dataset.photo));dragged=null;};
+    box.ondragend=function(){dragged=null;};
   }
   function init() {
     var saved={};try{saved=JSON.parse(localStorage.getItem('ps_report_subject_v1') || '{}') || {};}catch(e){}
@@ -222,6 +229,7 @@
     refreshCases();
     window.ReportSearch.init(form.elements.address,function(){refreshCases(window.TransactionFilter.getCases());});
     if(saved.primary){form.elements.primary.value=String(saved.primary);loadTable();}
+    window.ReportEditor={refresh:function(){refreshCases(window.TransactionFilter.getCases());save();},draw:draw,save:save,offer:function(){var available=candidates(),prices=available.map(c=>Number(c.t.unitPriceManPerPing)).sort((a,b)=>a-b);if(prices.length<3){form.elements.low.value='';form.elements.high.value='';refreshControls();return false;}form.elements.low.value=prices[0].toFixed(1);form.elements.high.value=prices[prices.length-1].toFixed(1);var changedPrimary=form.elements.primary.value!==available[0].key;form.elements.primary.value=available[0].key;form.elements.confirm.checked=false;refreshControls();save();if(changedPrimary)loadTable();else draw();return true;},ready:async function(){var start=Date.now();while(tableMessage==='總表資料載入中…'||window.ReportRent.status()==='loading'||window.ReportMap.isLoading()){if(Date.now()-start>15000)break;await new Promise(r=>setTimeout(r,50));}},count:function(){return cases.length;}};
     form.addEventListener('input',function(e){
       if(e.target.id==='photos' || e.target.closest('#photo-details') || e.target.closest('#lookup') || e.target.closest('#geo-editor'))return;
       if(e.target.name!=='confirm')form.elements.confirm.checked=false;

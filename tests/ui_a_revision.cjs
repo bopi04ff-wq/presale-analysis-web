@@ -28,7 +28,7 @@ const colors=await page.locator('.home-mode button').evaluateAll(es=>es.map(e=>g
 assert.equal(await page.locator('.home-shortcuts svg').count(),1,'analysis shortcut arrow');assert.equal(await page.locator('.home-guide').count(),0,'no duplicate browse links');assert.equal(await page.locator('#pageInfo>summary').count(),1,'single information entry');
 await page.locator('#home-query').fill('無結果合成搜尋xyz');await page.locator('#home-search button').click();await page.waitForFunction(()=>document.querySelector('#rsearchresults')?.textContent.includes('資料期間內沒有成交'));
 assert.deepEqual(await page.evaluate(()=>SearchHistory.read()),[],'no-result query not saved');
-await page.goto(base);await page.locator('#home-query').fill(query);await page.locator('#home-search button').click();
+await page.goto(base);await page.locator('#home-query').fill(query);await page.locator('#home-market').click();
 await page.waitForURL('**/#r-'+district.f+'-'+building.id);await page.locator('#rcmpthis').waitFor();
 assert.equal(await page.locator('#pageInfo').getAttribute('open'),null,'data information collapsed');
 const tiles=await page.locator('.tiles').boundingBox();assert(tiles.y+tiles.height<742,'result key figures in first screen');
@@ -41,7 +41,7 @@ const result=await page.locator('#rsearchresults .dcard').first().boundingBox();
 await page.screenshot({path:path.join(out,`${width}-revision-search.png`)});
 const history=await page.evaluate(()=>SearchHistory.read());
 await page.goto(base);await page.route('**/data/r/search-v2-*.json',r=>r.fulfill({status:503,body:'unavailable'}));
-await page.locator('#home-query').fill(query);await page.locator('#home-search button').click();await page.locator('#rsearchretry').waitFor();
+await page.locator('#home-query').fill(query);await page.locator('#home-market').click();await page.locator('#rsearchretry').waitFor();
 assert.deepEqual(await page.evaluate(()=>SearchHistory.read()),history,'failed lookup must not add or reorder recent searches');
 await page.unroute('**/data/r/search-v2-*.json');
 assert.deepEqual(errors,[]);await page.close();console.log('PASS UI A revision '+width);

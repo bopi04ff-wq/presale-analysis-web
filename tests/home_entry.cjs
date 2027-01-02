@@ -1,0 +1,33 @@
+// Private acceptance input is supplied only through the environment; artifacts stay in TEMP.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http');
+const {chromium}=require('playwright');
+const root=path.resolve(__dirname,'../app'),out=path.join(os.tmpdir(),'presale-one-address');fs.mkdirSync(out,{recursive:true});
+const read=f=>JSON.parse(fs.readFileSync(path.join(root,'data/r',f))),idx=read('index.json'),search=require('../app/report-search.js');
+const county=idx.counties.find(c=>c.n==='臺北市'),district=county.d.find(d=>d.sc.included>100),buildings=read(district.f+'.json');
+const building=buildings.find(b=>search.parts(b.a).road&&b.r.some(r=>!(r[8]&idx.meta.excl)));
+const road=search.parts(search.localAddress(building.a,county.n,district.n)).road;
+const missing=county.n+district.n+road+'99999號4樓',address=process.env.ONE_ADDRESS_PRIVATE||missing;
+const server=http.createServer((req,res)=>{const f=path.resolve(root,'.'+(new URL(req.url,'http://local').pathname==='/'?'/index.html':new URL(req.url,'http://local').pathname));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();fs.readFile(f,(e,b)=>e?res.writeHead(404).end():res.writeHead(200,{'content-type':{'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css'}[path.extname(f)]||'application/json'}).end(b));});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch(),base='http://127.0.0.1:'+server.address().port;try{for(const width of [375,1280]){
+const page=await browser.newPage({viewport:{width,height:812}}),errors=[],urls=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>urls.push(r.url()));await page.route('https://**',r=>r.abort());
+await page.goto(base);await page.locator('#home-query').fill(missing+'之1');assert.equal(await page.locator('#home-search button').innerText(),'出報告','floor subnumbers are complete addresses');await page.locator('#home-query').fill(address);assert.equal(await page.locator('#home-search button').innerText(),'出報告');await page.screenshot({path:path.join(out,'home-input-'+width+'.png')});await page.locator('#home-search button').click();
+await page.waitForURL('**/report.html',{timeout:10000});await page.waitForFunction(()=>document.body.dataset.reportStep==='4'&&!document.querySelector('#one-address-generate').disabled,null,{timeout:60000});
+assert.equal(new URL(page.url()).search,'');assert(!urls.some(u=>decodeURIComponent(u).includes(address)),'private input never enters requests');
+assert.equal(await page.evaluate(()=>sessionStorage.getItem('ps_one_address_request')),null,'handoff consumed once');
+assert.match(await page.locator('#report-result-summary').innerText(),/參考區間[\s\S]*萬／坪[\s\S]*筆/);
+for(const selector of ['#report-result-summary','#print','#pptx'])assert(await page.locator(selector).evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<innerHeight-70;}),selector+' visible on first screen');
+assert(await page.evaluate(()=>scrollY===0));await page.screenshot({path:path.join(out,'home-'+width+'.png')});
+await page.screenshot({path:path.join(out,'home-'+width+'-full.png'),fullPage:true});
+await page.reload();await page.waitForFunction(()=>window.AddressSuggest);assert.equal(await page.locator('body').getAttribute('data-report-step'),'4');assert(await page.locator('#report-result-summary').isVisible());
+await page.locator('#report-edit').click();assert.equal(await page.locator('[name=address]').inputValue(),address);assert(await page.locator('#one-address-generate').isVisible());
+await page.goto(base);await page.locator('#home-query').fill(missing);await page.locator('#home-market').click();await page.waitForFunction(()=>document.querySelector('#rsearchresults')?.textContent.includes('符合 0'));
+assert(await page.locator('.empty-market .dcard').count()>0);assert.match(await page.locator('.empty-market').innerText(),/同路段/);await page.screenshot({path:path.join(out,'home-empty-'+width+'.png'),fullPage:true});await page.getByRole('button',{name:'用此地址出報告',exact:true}).click();await page.waitForURL('**/report.html');await page.waitForFunction(()=>document.body.dataset.reportStep==='4'&&!document.querySelector('#one-address-generate').disabled);
+await page.goto(base+'/#r-'+district.f);await page.locator('#rq').fill(road+'99999號4樓');await page.locator('#rlist .empty-market').waitFor();assert(await page.locator('#rlist .empty-market .dcard').count()>0);assert(await page.getByRole('button',{name:'用此地址出報告',exact:true}).isVisible());
+await page.goto(base);await page.locator('#home-query').fill(road);assert.equal(await page.locator('#home-search button').innerText(),'查行情');await page.locator('#home-search button').click();await page.waitForURL('**/#r');assert.equal(await page.locator('#rglobalq').inputValue(),road);
+await page.locator('#rglobalq').fill(county.n+district.n+'不存在合成路99999號');await page.locator('.empty-market').waitFor();assert.match(await page.locator('.empty-market').innerText(),/同行政區/);assert(await page.locator('.empty-market .dcard').count()>0);
+await page.goto(base);await page.locator('#home-query').fill('合成一號院');await page.locator('#home-search button').click();await page.waitForURL('**/#r',{timeout:10000});assert.equal(await page.locator('#rglobalq').inputValue(),'合成一號院','community names containing 號 remain market searches');
+assert.deepEqual(errors,[]);await page.close();console.log('PASS home report entry, first screen, privacy and empty recovery '+width);
+const blocked=await browser.newPage();await blocked.goto(base);await blocked.locator('#home-query').fill(missing);
+await blocked.evaluate(()=>{const original=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(this===sessionStorage)throw new DOMException('Blocked','SecurityError');return original.call(this,key,value);};});
+const warning=blocked.waitForEvent('dialog');const click=blocked.locator('#home-search button').click();const dialog=await warning;assert.match(dialog.message(),/儲存不可用/);await dialog.accept();await click;assert.equal(new URL(blocked.url()).pathname,'/','failed storage cannot navigate to a stale report');await blocked.close();
+}}finally{await browser.close();await new Promise(r=>{server.close(r);server.closeAllConnections();});}})().catch(e=>{console.error(e);process.exitCode=1;});

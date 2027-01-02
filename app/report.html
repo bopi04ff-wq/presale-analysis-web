@@ -50,6 +50,7 @@
     <label>車位價（萬）<input name="parkPrice" type="number" min="0" step="0.01"></label>
     <p class="hint wide">無車位請將車位坪數、車位價都填 0；不明請留空，不會推算本案單價。</p>
     <label>所在樓層<input name="floor" maxlength="6"></label>
+    <label>建物型態<input name="type" maxlength="30" placeholder="未查得"></label>
     <label>總樓層<input name="floors" maxlength="6"></label>
     <label>土地持分（坪）<input name="land" type="number" min="0" step="0.01"></label>
     <label>屋齡（年）<input name="age" type="number" min="0" step="0.5"></label>
@@ -112,5 +113,8 @@
 <script src="report.js"></script>
 <script src="report-flow.js"></script>
 <script src="ui-shell.js"></script>
+<script src="one-address.js"></script>
+<script src="address-suggest.js"></script>
+<script src="report-auto.js"></script>
 </body>
 </html>

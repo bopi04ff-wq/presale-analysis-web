@@ -36,6 +36,7 @@
     }
     var rest=s.slice(normal(county.n).length);
     var district=county.d.slice().sort(function(a,b){return b.n.length-a.n.length;}).find(function(d){return rest.indexOf(normal(d.n))===0;});
+    if(!district)district=county.d.find(function(d){return normal(d.n)===normal(county.n);});
     if(!district)return {error:'未辨識行政區或此區未查得可用住宅成交；請確認完整鄉鎮市區名稱。資料僅含保留期間有可辨識門牌的住宅房地。'};
     var local=localAddress(rest,county.n,district.n);
     if(!parts(local).house)return {error:'請補齊完整門牌至「號」；若只有地號，現有資料無法對應，不推估。'};
@@ -76,13 +77,13 @@
     }
     function busy(value){button.disabled=value;button.hidden=value || completedKey===normal(input.value);results.setAttribute('aria-busy',String(value));}
     function invalidate(){version++;pendingKey=null;completedKey=null;busy(false);results.innerHTML='';document.getElementById('lookup-data-description').textContent='';status.textContent='門牌已變更，進入「選成交」自動查詢，也可按查詢或 Enter。';}
-    async function search() {
+    async function search(force) {
       var value=input.value,key=normal(value);
-      if(!key || pendingKey===key)return;
-      var current=++version;pendingKey=key;completedKey=null;busy(true);results.innerHTML='';document.getElementById('lookup-data-description').textContent='';status.textContent='正在辨識門牌並載入指定行政區…';
+      if(!key || pendingKey===key&&!force)return;
+      var current=++version;pendingKey=key;completedKey=null;api.error=null;busy(true);results.innerHTML='';document.getElementById('lookup-data-description').textContent='';status.textContent='正在辨識門牌並載入指定行政區…';
       try{
         var idx=await get('data/r/index.json');if(current!==version)return;
-        var target=parse(value,idx);if(target.error){status.textContent=target.error;return;}
+        var target=parse(value,idx);if(target.error){api.error=/未查得可用住宅|沒有成交可列入/.test(target.error)&&parts(value).house?'no-data':'invalid';status.textContent=target.error;return;}
         if(!/^d_[0-9a-f]{16}$/.test(target.district.f))throw Error('district');
         var buildings=await get('data/r/'+target.district.f+'.json');if(current!==version)return;
         place=target;index=idx;groups=[[],[],[],[]];limits=[30,30,30,30];activeLayer=0;
@@ -96,6 +97,7 @@
         var fullStatus=status.textContent;
         status.innerHTML='<span>'+esc(addressParts(input.value).context)+' · '+count+' 筆'+(count?'':'，未查得可用成交')+'</span>';
         document.getElementById('lookup-data-description').innerHTML='<p>'+esc(fullStatus)+'</p><p>納入／排除與原因只存此瀏覽器；清除瀏覽器資料可能遺失。</p>';
+        activeLayer=Math.max(0,groups.findIndex(rows=>rows.length));
         render();
         completedKey=key;
       }catch(e){if(current===version)status.textContent='資料載入失敗，尚未完成查詢；請按「查詢門牌成交」重試。';}
@@ -104,6 +106,8 @@
     // Automatic entry and Enter coalesce with an existing/successful lookup.
     // Retry stays available after failures or address changes.
     api.ensureSearch=function(){if(completedKey!==normal(input.value))return search();};
+    api.lookup=async function(){await search(true);return completedKey===normal(input.value)?{groups:groups,place:place,index:index,context:function(b){return {kind:'resale',source:tf.source('resale',index.meta),query:query(b)};}}:null;};
+    api.render=function(){if(completedKey===normal(input.value))render();};
     tf.bindCases(results);
     results.addEventListener('casechange',onChange);
     results.addEventListener('click',function(e){var b=e.target.closest('[data-more]');if(b){limits[Number(b.dataset.more)]+=30;render();}});
@@ -113,6 +117,6 @@
     button.onclick=search;
     root.addEventListener('storage',function(e){if(e.key==='ps_case_notes_v1' || e.key===null){tf.reloadCases();if(groups.length && results.children.length)render();}});
   }
-  var api={normal:normal,parse:parse,layer:layer,get:get,clearCache:clearCache,init:init};
+  var api={normal:normal,parse:parse,parts:parts,localAddress:localAddress,layer:layer,get:get,clearCache:clearCache,init:init};
   if(typeof module!=='undefined' && module.exports)module.exports=api;else root.ReportSearch=api;
 })(typeof window!=='undefined' ? window : globalThis);

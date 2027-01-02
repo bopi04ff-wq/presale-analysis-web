@@ -3,6 +3,10 @@
   'use strict';
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>\"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   var caseStore = Object.create(null), storageOK = true, currentContext = null, viewSnapshots = Object.create(null);
+  var reportKeys=null;
+  function scopedCases(){var copy=JSON.parse(JSON.stringify(caseStore));if(reportKeys)Object.keys(copy).forEach(function(k){if(copy[k].status==='included'&&!reportKeys.has(k))copy[k].status='';});return copy;}
+  function reportSelection(keys){reportKeys=keys?new Set(keys):null;}
+  function autoInclude(rows,context){var keys=[];rows.forEach(function(x){var key=caseKey(x.r,'resale'),s=snapshot(x.r,'resale','auto',context(x.b));if(!key||!s)return;var old=caseStore[key]||{};if(old.status==='excluded')return;caseStore[key]=Object.assign({},old,{status:'included',snapshot:s});keys.push(key);});persistCases();reportSelection(keys);return keys;}
   function reloadCases() {
   caseStore = Object.create(null);
   try {
@@ -85,13 +89,13 @@
   }
   function caseControl(r, kind, prefix, i, context) {
     var key = caseKey(r, kind); if (!key) return '交易識別資料不足，無法安全註記';
-    var item = caseStore[key] || { status:'', reason:'' }, name = prefix + '-' + i, candidate = snapshot(r, kind, prefix, context);
+    var item = (reportKeys?scopedCases():caseStore)[key] || { status:'', reason:'' }, name = prefix + '-' + i, candidate = snapshot(r, kind, prefix, context);
     if (candidate) { viewSnapshots[key + '|' + prefix] = candidate; if (caseStore[key] && !item.snapshot) { candidate.query = {kind:kind, originalSelectionContextAvailable:false, recoveredFrom:(context || currentContext).query}; item.snapshot = candidate; persistCases(); } }
     return '<div class="case-control" data-case-key="' + esc(key) + '" data-case-origin="' + prefix + '"><button type="button" class="case-toggle" data-case-toggle aria-pressed="'+(item.status==='included')+'" aria-label="'+(item.status==='included'?'取消納入':'納入成交')+'">'+(item.status==='included'?'✓':'＋')+'</button><span class="case-state">'+(item.status==='excluded'?'已排除':item.favorite?'已收藏':'')+'</span><details class="case-more"><summary>更多</summary><fieldset><legend class="sr-only">本筆納入或排除</legend><label><input type="radio" name="' + name + '" value="included" data-case-status' + (item.status === 'included' ? ' checked' : '') + '>納入</label><label><input type="radio" name="' + name + '" value="excluded" data-case-status' + (item.status === 'excluded' ? ' checked' : '') + '>排除</label></fieldset><label>原因<input type="text" maxlength="300" data-case-reason value="' + esc(item.reason) + '"></label><button type="button" data-case-favorite aria-pressed="' + !!item.favorite + '">' + (item.favorite ? '已收藏案例' : '收藏案例') + '</button> <button type="button" data-case-clear>清除註記</button></details></div>';
   }
   function bindCases(el) {
     function sync(key) {
-      var item = caseStore[key] || { status:'', reason:'' };
+      var item = (reportKeys?scopedCases():caseStore)[key] || { status:'', reason:'' };
       el.querySelectorAll('[data-case-key]').forEach(function (box) {
         if (box.getAttribute('data-case-key') !== key) return;
         box.querySelectorAll('[data-case-status]').forEach(function (radio) { radio.checked = radio.value === item.status; });
@@ -104,13 +108,14 @@
     function save(key, patch, origin) {
       var item = caseStore[key] || { status:'', reason:'' }; Object.keys(patch).forEach(function (k) { item[k] = patch[k]; });
       if (!item.status && !item.reason && !item.favorite) delete caseStore[key]; else { if (!item.snapshot && viewSnapshots[key + '|' + origin]) item.snapshot = viewSnapshots[key + '|' + origin]; caseStore[key] = item; }
-      persistCases(); el.dispatchEvent(new Event('casechange'));
+      if(reportKeys&&Object.prototype.hasOwnProperty.call(patch,'status')){if(patch.status==='included')reportKeys.add(key);else reportKeys.delete(key);}
+      persistCases(); el.dispatchEvent(new CustomEvent('casechange',{detail:{key:key}}));
       el.querySelectorAll('.case-storage').forEach(function (notice) { notice.textContent = storageOK ? '' : '瀏覽器儲存不可用，註記僅保留在目前頁面，重新整理會遺失。'; });
       sync(key);
     }
     el.addEventListener('change', function (event) { var target = event.target, box = target.closest('[data-case-key]'); if (box && target.hasAttribute('data-case-status')) save(box.getAttribute('data-case-key'), { status:target.value }, box.getAttribute('data-case-origin')); });
     el.addEventListener('input', function (event) { var target = event.target, box = target.closest('[data-case-key]'); if (box && target.hasAttribute('data-case-reason')) save(box.getAttribute('data-case-key'), { reason:target.value }, box.getAttribute('data-case-origin')); });
-    el.addEventListener('click',function(event){var toggle=event.target.closest('[data-case-toggle]');if(!toggle)return;event.preventDefault();var box=toggle.closest('[data-case-key]'),key=box.dataset.caseKey;save(key,{status:caseStore[key]&&caseStore[key].status==='included'?'':'included'},box.dataset.caseOrigin);});
+    el.addEventListener('click',function(event){var toggle=event.target.closest('[data-case-toggle]');if(!toggle)return;event.preventDefault();var box=toggle.closest('[data-case-key]'),key=box.dataset.caseKey;save(key,{status:toggle.getAttribute('aria-pressed')==='true'?'':'included'},box.dataset.caseOrigin);});
     el.addEventListener('click', function (event) { var target = event.target, box = target.closest('[data-case-key]'); if (box && target.hasAttribute('data-case-favorite')) { event.preventDefault(); var key = box.getAttribute('data-case-key'); save(key, {favorite:!(caseStore[key] && caseStore[key].favorite)}, box.getAttribute('data-case-origin')); } else if (box && target.hasAttribute('data-case-clear')) { event.preventDefault(); save(box.getAttribute('data-case-key'), { status:'', reason:'' }, box.getAttribute('data-case-origin')); } });
   }
   function attributes(r, kind) {
@@ -188,4 +193,8 @@
   window.TransactionFilter.caseControl = caseControl;
   window.TransactionFilter.source = legacySource;
   window.TransactionFilter.reloadCases = reloadCases;
+  window.TransactionFilter.getCases=scopedCases;
+  window.TransactionFilter.reportSelection=reportSelection;
+  window.TransactionFilter.autoInclude=autoInclude;
+  window.TransactionFilter.reportKeys=function(){return reportKeys?Array.from(reportKeys):null;};
 })();
