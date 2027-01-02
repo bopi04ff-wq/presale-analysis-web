@@ -13,6 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def sync(target):
+    history = target / 'app/report-data/buildings'
+    history.mkdir(parents=True, exist_ok=True)
+    (history / 'index.json').write_text('{"schema":1,"districts":[]}', encoding='utf8')
     for folder in ['tests', 'scripts']:
         shutil.copytree(ROOT / folder, target / folder, dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns('__pycache__'))

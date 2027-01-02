@@ -14,7 +14,7 @@ await page.goto(base);await page.locator('#home-query').fill(missing+'之1');ass
 await page.waitForURL('**/report.html',{timeout:10000});await page.waitForFunction(()=>document.body.dataset.reportStep==='4'&&!document.querySelector('#one-address-generate').disabled,null,{timeout:60000});
 assert.equal(new URL(page.url()).search,'');assert(!urls.some(u=>decodeURIComponent(u).includes(address)),'private input never enters requests');
 assert.equal(await page.evaluate(()=>sessionStorage.getItem('ps_one_address_request')),null,'handoff consumed once');
-assert.match(await page.locator('#report-result-summary').innerText(),/參考區間[\s\S]*萬／坪[\s\S]*筆/);
+assert.match(await page.locator('#report-result-summary').innerText(),/參考區間[\s\S]*未查得足夠樣本[\s\S]*筆/);
 for(const selector of ['#report-result-summary','#print','#pptx'])assert(await page.locator(selector).evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<innerHeight-70;}),selector+' visible on first screen');
 assert(await page.evaluate(()=>scrollY===0));await page.screenshot({path:path.join(out,'home-'+width+'.png')});
 await page.screenshot({path:path.join(out,'home-'+width+'-full.png'),fullPage:true});

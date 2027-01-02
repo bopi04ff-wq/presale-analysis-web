@@ -17,9 +17,22 @@ for code, name in OPTIONAL_COUNTIES.items():
     if code not in {c['c'] for c in res['counties']}:
         print(name, '資料期間內沒有可列住宅成交（允許）')
 deploy_bytes = sum(os.path.getsize(os.path.join(base, name)) for base, _, files in os.walk(os.path.dirname(APP)) for name in files)
-size_ok = deploy_bytes < 300_000_000  # 留足遠低於 1 GB 的餘裕
-print('部署總大小', deploy_bytes, 'bytes（上限 300 MB）', 'OK' if size_ok else '異常')
+size_ok = deploy_bytes < 500_000_000  # GitHub Pages 上限 1 GB，保留一半餘裕
+print('部署總大小', deploy_bytes, 'bytes（上限 500 MB）', 'OK' if size_ok else '異常')
 bad |= not size_ok
+# Attribute snapshots must ship with a clean cloud checkout; history ZIPs are local only.
+history_dir = os.path.join(ROOT, 'app', 'report-data', 'buildings')
+try:
+    history = json.load(open(os.path.join(history_dir, 'index.json'), encoding='utf-8'))
+    history_ok = (history['schema'] == 1 and len(history['seasons']) >= 50
+                  and history['fields'] == ['主要用途', '建物型態', '建築完成年月', '總樓層數', '移轉層次']
+                  and len(history['districts']) >= 300
+                  and all(os.path.isfile(os.path.join(history_dir, code + '.json.gz'))
+                          for code in history['districts']))
+except (OSError, ValueError, KeyError, TypeError):
+    history_ok = False
+print('雲端可用歷史屬性索引（不需 raw/history）', 'OK' if history_ok else '缺漏')
+bad |= not history_ok
 codes = [d["f"] for c in res["counties"] for d in c["d"]]
 stable_codes = all(d["f"] == district_code(c["n"], d["n"]) for c in res["counties"] for d in c["d"])
 stable_codes = stable_codes and len(codes) == len(set(codes))

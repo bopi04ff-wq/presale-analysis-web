@@ -1,0 +1,13 @@
+{
+  "name": "臺北市門牌位置數值資料",
+  "page": "https://data.gov.tw/dataset/155472",
+  "date": "2026-12-02",
+  "downloaded": "2027-01-02",
+  "license": "政府資料開放授權條款第1版",
+  "url": "https://data.taipei/api/dataset/b7c8e724-1e98-45ee-a0bd-f3840623ed97/resource/ce76ca0c-7f94-4935-ab47-1d2a41ca2abb/download",
+  "bytes": 124808307,
+  "sha256": "d9f15cd5e77e19bd21dea5e87876fc140a48248b68c987ce565806effce42beb",
+  "houses": 253709,
+  "ambiguousCoordinatesOmitted": 263,
+  "districts": 12
+}

@@ -22,6 +22,7 @@ notes.pre = {status:'included',snapshot:{identity:{kind:'pre'},query:{},transact
 notes.excluded = {...notes['case-0'],status:'excluded'};
 notes.broken = null;
 const subject = {title:'合成驗收案例',address:'合成市合成區合成路一段10號二樓',ask:'1800',area:'30',floor:'2',floors:'4',age:'40',road:'合成路',low:'50',high:'57',parkArea:'0',parkPrice:'0',reason:'以同街相近成交作參考。'};
+const cf=require('./comparable-fixtures.cjs');building.r.forEach(cf.row);Object.values(notes).forEach(c=>{if(c?.snapshot?.identity?.kind==='resale')c.snapshot.transaction=cf.transaction(c.snapshot.transaction);});Object.assign(subject,{purpose:'住家',type:'公寓'});
 let rows = building.r, failData = false;
 const server = http.createServer((req,res) => {
   const url = new URL(req.url,'http://localhost');
@@ -56,24 +57,27 @@ async function run() {
       await page.locator('.page').first().waitFor();
       assert.match(await page.locator('#picked').innerText(),/預售.*1.*未納入/);
       await page.waitForFunction(()=>document.querySelectorAll('.table-page tbody tr').length===29);
-      assert.deepEqual(await page.locator('.table-page tbody').evaluateAll(es=>es.map(e=>e.rows.length)),[6,6,6,6,5]);
+      assert.deepEqual(await page.locator('.table-page tbody').evaluateAll(es=>es.map(e=>e.rows.length)),[10,10,9]);
       assert.match(await page.locator('.table-page thead').first().innerText(),/樓層/);
       assert.match(await page.locator('.table-page thead').first().innerText(),/圖號/);
-      assert.equal(await page.locator('.comp').count(),8);
+      assert.equal(await page.locator('.comp').count(),3);
       rows=building.r.map(r=>{const x=r.slice();x[11]='大樓';return x;});
       await page.evaluate(()=>{const notes=JSON.parse(localStorage.getItem('ps_case_notes_v1'));Object.values(notes).forEach(n=>{if(n&&n.snapshot&&n.snapshot.transaction)n.snapshot.transaction.buildingType='住宅大樓(11層含以上有電梯)';});localStorage.setItem('ps_case_notes_v1',JSON.stringify(notes));});
+      await page.locator('[name=type]').selectOption(rows[0][11]);
       await page.locator('#reload').click();
       await page.waitForFunction(()=>document.querySelectorAll('.table-page tbody tr').length===29,{},{timeout:4000});
       rows=building.r;
       await page.evaluate(()=>{const notes=JSON.parse(localStorage.getItem('ps_case_notes_v1'));Object.values(notes).forEach(n=>{if(n&&n.snapshot&&n.snapshot.transaction)n.snapshot.transaction.buildingType='公寓(5樓含以下無電梯)';});localStorage.setItem('ps_case_notes_v1',JSON.stringify(notes));});
+      await page.locator('[name=type]').selectOption(rows[0][11]);
       await page.locator('#reload').click();
       await page.waitForFunction(()=>document.querySelectorAll('.table-page tbody tr').length===29);
       assert.match(await page.locator('.comp').first().innerText(),/同街/);
       assert.match(await page.locator('.comp').first().innerText(),/同樓層/);
-      assert.match(await page.locator('.comp').first().innerText(),/屋齡相近/);
+      assert.match(await page.locator('.comp').first().innerText(),/屋齡差/);
       await page.locator('[name=primary]').selectOption('case-0');
       assert.match(await page.locator('.comp.primary').innerText(),/主要依據/);
       assert.match(await page.locator('.basis').first().innerText(),/50/);
+      await page.locator('[name=low]').fill('50');await page.locator('[name=high]').fill('57');
       await page.locator('[name=confirm]').check();
       assert.match(await page.locator('.advice-page h2').first().innerText(),/50.*57/);
       await page.locator('[name=area]').fill('31');
@@ -111,7 +115,7 @@ async function run() {
         await page.reload();
         await page.waitForFunction(n=>document.querySelectorAll('.table-page tbody tr').length===n,count);
         const sizes=await page.locator('.table-page tbody').evaluateAll(es=>es.map(e=>e.rows.length));
-        assert(sizes.every(n=>n>=3 && n<=7),String(sizes));
+        assert(sizes.every(n=>n>=3 && n<=10),String(sizes));
       }
       rows=building.r;
       failData=true;
@@ -121,7 +125,7 @@ async function run() {
       failData=false;
       await page.evaluate(two=>{localStorage.setItem('ps_case_notes_v1',JSON.stringify(two));window.dispatchEvent(new StorageEvent('storage',{key:'ps_case_notes_v1'}));},{a:notes['case-0'],b:notes['case-1']});
       assert.equal(await page.locator('[name=confirm]').isDisabled(),true);
-      assert.match(await page.locator('.range').innerText(),/少於 3 筆/);
+      assert.match(await page.locator('.range').innerText(),/不足 3 筆/);
       await page.evaluate(()=>{localStorage.setItem('ps_case_notes_v1','{}');window.dispatchEvent(new StorageEvent('storage',{key:'ps_case_notes_v1'}));});
       await page.waitForFunction(()=>document.querySelector('#eligibility').textContent==='樣本 0 筆，不足 3 筆。');
       assert.equal(await page.locator('[name=confirm]').isDisabled(),true);

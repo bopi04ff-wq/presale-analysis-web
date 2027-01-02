@@ -41,7 +41,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   await page.emulateMedia({media:'screen'});
   await page.route('**/report-data/addresses.json',r=>r.fulfill({json:[{county:'新竹市',district:'東區',file:'synthetic.json'}]}));
   await page.route('**/report-data/synthetic.json',async r=>{await new Promise(resolve=>setTimeout(resolve,200));return r.fulfill({json:{source:{name:'合成開放門牌',date:'2027-01-01'},rows:[['新竹市東區合成路10號',24.8,121]]}});});
-  await page.locator('[name=address]').fill('新竹市新竹市合成路10號2Ｆ之3');await page.locator('#geo-auto').click();
+  await page.evaluate(()=>ReportSearch.clearCache());await page.locator('[name=address]').fill('新竹市新竹市合成路10號2Ｆ之3');await page.locator('#geo-auto').click();
   await page.waitForFunction(()=>document.querySelector('#geo-status').textContent.includes('本地比對完成 1'));
   assert.match(await page.locator('.subject-page').innerText(),/合成開放門牌/);
   await page.locator('#geo-clear').click();await page.locator('#geo-auto').click();await page.locator('[name=address]').fill('新竹市東區合成路99號');
@@ -62,8 +62,9 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
  const code='d_0123456789abcdef',buildings=Array.from({length:23},(_,i)=>({id:'b'+i,a:'合成路'+(i+1)+'號',ty:'公寓',r:[[20261201,2,1500,50,30,'3/2/1',0,76,0,'','二層','公寓','',['115S3','x','s'+i],['合成市合成區合成路'+(i+1)+'號','15000000','150000','99','0','0','','','公寓','二層','0760101','房地']]]}));
  buildings[0].r.push([...buildings[0].r[0]]);
  const notes={a:{status:'included',snapshot:{identity:{kind:'resale'},query:{county:'合成市',district:'合成區',districtCode:code,buildingId:'b0',building:'合成路1號'},source:{built:'2027-01-01'},transaction:{address:'合成市合成區合成路1號',date:'2026-12-01',unitPriceManPerPing:50,netAreaPing:30,buildingType:'公寓',floor:'二層'}}}};
+ const cf=require('./comparable-fixtures.cjs');buildings.forEach(b=>b.r.forEach(cf.row));Object.values(notes).forEach(c=>c.snapshot.transaction=cf.transaction({...c.snapshot.transaction,completionDate:'0760101'}));
  const points=Object.fromEntries(buildings.map((b,i)=>['合成市合成區'+b.a,{point:[25.12+i/10000,121.51+(i%3)/1000],source:'使用者指定',date:'2027-01-01'}]));
- await page.addInitScript(({notes,points})=>{localStorage.setItem('ps_case_notes_v1',JSON.stringify(notes));localStorage.setItem('ps_report_points_v1',JSON.stringify(points));localStorage.setItem('ps_report_subject_v1',JSON.stringify({title:'合成圖號驗收',address:'合成市合成區合成路1號',ask:'1500',area:'30',road:'合成路',parkArea:'0',parkPrice:'0'}));},{notes,points});
+ await page.addInitScript(({notes,points})=>{localStorage.setItem('ps_case_notes_v1',JSON.stringify(notes));localStorage.setItem('ps_report_points_v1',JSON.stringify(points));localStorage.setItem('ps_report_subject_v1',JSON.stringify({title:'合成圖號驗收',purpose:'住家',type:'公寓',age:'40',floors:'5',floor:'2',address:'合成市合成區合成路1號',ask:'1500',area:'30',road:'合成路',parkArea:'0',parkPrice:'0'}));},{notes,points});
  await page.route('**/data/r/'+code+'.json',r=>r.fulfill({json:buildings}));await page.route('**/data/r/index.json',r=>r.fulfill({json:{meta:{built:'2027-01-01'}}}));
  await page.route('https://wmts.nlsc.gov.tw/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#ddd"/></svg>'}));
  await page.route('**/report-data/places.json',r=>r.fulfill({json:{sources:[{id:'test',name:'合成政府資料',page:'https://data.gov.tw/',date:'2027-01-01',coverage:'合成驗收',license:'政府資料開放授權條款第 1 版'}],places:[{source:'test',category:'school',name:'<img src=x onerror=alert(1)>合成校',address:'合成區合成路',point:[25.1201,121.51]}]}}));

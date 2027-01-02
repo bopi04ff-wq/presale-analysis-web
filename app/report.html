@@ -30,7 +30,7 @@
       <label class="wide">要指定的位置<select id="geo-target"><option value="">本案位置</option></select></label>
       <button id="geo-auto" type="button">用本機開放門牌定位</button>
       <button id="geo-clear" type="button">清除此位置</button>
-      <p class="hint wide">生活資料：臺北學校、醫療、藥局、公園；另含新北家庭醫學科／健保藥局名錄、嘉義市場座標，以及全國郵局／市場與既有捷運快照。概略視野依本機公開設施推算，並非本案位置。目前開放門牌快照：桃園市、臺南市、新竹市（人工點位，僅供參考）。其他縣市或比對不到請點選；＊ 圖號表示未定位。學校不代表學區。</p>
+      <p class="hint wide">生活資料：臺北學校、醫療、藥局、公園；另含新北家庭醫學科／健保藥局名錄、嘉義市場座標，以及全國郵局／市場與既有捷運快照。概略視野依本機公開設施推算，並非本案位置。目前開放門牌快照：臺北市、桃園市、臺南市、新竹市（人工點位，僅供參考）。其他縣市或比對不到請點選；＊ 圖號表示未定位。學校不代表學區。</p>
       <div id="geo-controls" class="wide" hidden>
         <div id="geo-panels" class="geo-buttons"><button type="button" data-zoom="1" aria-label="放大地圖">＋</button><button type="button" data-zoom="-1" aria-label="縮小地圖">－</button><button type="button" data-pan="north">向北</button><button type="button" data-pan="south">向南</button><button type="button" data-pan="west">向西</button><button type="button" data-pan="east">向東</button></div>
         <p class="hint">用方向按鈕移動與縮放，再點地圖指定位置；鍵盤使用者可將位置移到中心後按「選取地圖中心」。</p>
@@ -50,7 +50,8 @@
     <label>車位價（萬）<input name="parkPrice" type="number" min="0" step="0.01"></label>
     <p class="hint wide">無車位請將車位坪數、車位價都填 0；不明請留空，不會推算本案單價。</p>
     <label>所在樓層<input name="floor" maxlength="6"></label>
-    <label>建物型態<input name="type" maxlength="30" placeholder="未查得"></label>
+    <label>用途<select name="purpose"><option value="">未查得，請點選</option><option>住家</option><option>辦公商業</option><option>工業</option><option>一樓店面</option></select></label>
+    <label>建物型態<select name="type"><option value="">未查得，請點選</option><option>公寓</option><option>華廈</option><option>大樓</option><option>透天</option><option>套房</option><option>辦公商業大樓</option><option>工廠</option><option>廠辦</option><option>店面</option><option>其他</option></select></label>
     <label>總樓層<input name="floors" maxlength="6"></label>
     <label>土地持分（坪）<input name="land" type="number" min="0" step="0.01"></label>
     <label>屋齡（年）<input name="age" type="number" min="0" step="0.5"></label>
@@ -112,10 +113,10 @@
 <script src="vendor/pptxgen.bundle.js"></script>
 <script src="report-pptx.js"></script>
 <script src="agent-card.js"></script>
+<script src="one-address.js"></script>
 <script src="report.js"></script>
 <script src="report-flow.js"></script>
 <script src="ui-shell.js"></script>
-<script src="one-address.js"></script>
 <script src="address-suggest.js"></script>
 <script src="report-auto.js"></script>
 </body>

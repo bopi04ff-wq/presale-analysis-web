@@ -15,7 +15,7 @@ date_quality = {}
 allrows = load_resale(con, date_quality)
 print("resale date quality", date_quality)
 rows = [r for r in allrows if not (r["_fl"] & FL["預售屋分件"]) and not (r["_fl"] & FL["僅車位"])]   # 預售屋首次登記不是中古交易，不放進行情
-TYPE = {"住宅大樓(11層含以上有電梯)": "大樓", "華廈(10層含以下有電梯)": "華廈", "公寓(5樓含以下無電梯)": "公寓", "透天厝": "透天", "套房(1房1廳1衛)": "套房"}
+TYPE = {"住宅大樓(11層含以上有電梯)": "大樓", "華廈(10層含以下有電梯)": "華廈", "公寓(5樓含以下無電梯)": "公寓", "透天厝": "透天", "套房(1房1廳1衛)": "套房", "其他": "其他", "辦公商業大樓": "辦公商業大樓", "工廠": "工廠", "廠辦": "廠辦", "店面(店舖)": "店面", "店面(店鋪)": "店面"}
 # 圖表月份依資料自動決定：最後一個有 100 筆以上的月份往前共 32 個月
 _mc = collections.Counter(r["_d"].year * 100 + r["_d"].month for r in rows)
 M1 = max(k for k, v in _mc.items() if v >= 100)
@@ -55,10 +55,10 @@ for (cc, cn, d), blds in sorted(D.items(), key=lambda kv: (kv[0][0], -sum(len(b[
         rs.sort(key=lambda r: (r["_ord"], r["rid"]))
         out_rows = []; cl = []
         for r in rs:
-            u = f(r["單價元平方公尺"]); up = round(u * PING / 1e4, 1) if u and u > 0 else None
+            up = comparable_unit(r)
             fl = r["_fl"]; fv = floor_of(r["移轉層次"]); fv = 0 if r["移轉層次"] in ("全", "全部") else fv
             # 備註可能含個人資料；保留由原文計算的旗標，不發布原文。
-            out_rows.append([gd(r["_d"]), fv, round((f(r["總價元"]) or 0) / 1e4), up, r["_net"], r["_lay"], round((f(r["車位總價元"]) or 0) / 1e4), by(r), fl, "", r["_rest"][:14], TYPE.get(r["建物型態"], ""), r["交易標的"], [r["season"], r["county_code"], r["編號"]], [r["土地位置建物門牌"], r["總價元"], r["單價元平方公尺"], r["建物移轉總面積平方公尺"], r["車位移轉總面積平方公尺"], r["車位總價元"], r["車位類別"], "", r["建物型態"], r["移轉層次"], r["建築完成年月"], r["交易標的"]], r.get("總樓層數", "")])
+            out_rows.append([gd(r["_d"]), fv, round((f(r["總價元"]) or 0) / 1e4), up, r["_net"], r["_lay"], round((f(r["車位總價元"]) or 0) / 1e4), by(r), fl, "", r["_rest"][:14], TYPE.get(r["建物型態"], ""), r["交易標的"], [r["season"], r["county_code"], r["編號"]], [r["土地位置建物門牌"], r["總價元"], r["單價元平方公尺"], r["建物移轉總面積平方公尺"], r["車位移轉總面積平方公尺"], r["車位總價元"], r["車位類別"], "", r["建物型態"], r["移轉層次"], r["建築完成年月"], r["交易標的"]], r.get("總樓層數", ""), r.get("主要用途", "")])
             if not (fl & EXCL):
                 cl.append(up); n_clean += 1
                 mm = r["_d"].year * 100 + r["_d"].month

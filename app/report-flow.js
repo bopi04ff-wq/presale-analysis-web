@@ -12,6 +12,7 @@
     if(el.querySelector('[name=confirm]')){panels[2].append(el);return;}
     if(el.id==='rent-editor'){details('rent-extra','租金試算（選填）',panels[0]).append(el);return;}
     if(el.querySelector('[name=listings]')){details('listings-extra','周邊在售（選填）',panels[0]).append(el);return;}
+    if(el.querySelector('[name=purpose],[name=type],[name=area],[name=age]')){panels[0].insertBefore(el,extra.parentElement);return;}
     if(el.querySelector('[name=address],[name=title]')){panels[0].insertBefore(el,panels[0].children[1]);return;}
     if(el.querySelector('#photos,[name=condition]')||el.id==='photos-status'||el.id==='photo-details'){photos.append(el);return;}
     if(el.matches('p'))help.append(el);else extra.append(el);

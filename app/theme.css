@@ -136,3 +136,5 @@ body[data-report-step="4"] .actions{margin:0;gap:8px}
 body[data-report-step="4"] #auto-offer-pending{margin:0}
 .empty-market h2{font-size:20px}.empty-market .dcard{margin:10px 0}
 }
+
+.lookup-card .lookup-use{font-size:15px;line-height:20px;margin:2px 0;color:var(--text-secondary,#6b594e)}

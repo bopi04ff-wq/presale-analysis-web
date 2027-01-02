@@ -6,7 +6,9 @@ PING = 3.305785
 RESID = {"住宅大樓(11層含以上有電梯)", "華廈(10層含以下有電梯)", "公寓(5樓含以下無電梯)", "透天厝", "套房(1房1廳1衛)"}
 FL = {"親友": 1, "預售屋分件": 2, "協議價購": 4, "政府標讓售": 8, "地清繼承標售": 16, "僅車位": 32, "公共設施保留地": 64, "畸零地都更": 128, "農作物農舍": 256, "含租約": 512,
       "地上權": 1024, "債權債務急買": 2048, "增建未登記": 4096, "含裝潢家具": 8192, "毛胚": 16384, "單價缺漏": 32768}
-EXCL = 1 | 2 | 4 | 8 | 16 | 32 | 64 | 128 | 256 | 512 | 1024 | 2048 | 32768
+FL['持分交易'] = 65536
+FL['車位拆分未明'] = 131072
+EXCL = 1 | 2 | 4 | 8 | 16 | 32 | 64 | 128 | 256 | 512 | 1024 | 2048 | 32768 | 65536 | 131072
 def pdate(d):
     d = (d or "").strip()
     try:
@@ -17,6 +19,16 @@ def pdate(d):
 def f(x):
     try: return float(x)
     except: return None
+
+def comparable_unit(r):
+    gross, total = f(r.get('建物移轉總面積平方公尺')), f(r.get('總價元'))
+    pa, pp = f(r.get('車位移轉總面積平方公尺')) or 0, f(r.get('車位總價元')) or 0
+    has_parking = '車位' in r.get('交易標的', '') or bool(r.get('車位類別')) or pa > 0 or pp > 0
+    if not gross or not total or gross <= 0 or total <= 0:
+        return None
+    if has_parking and not (0 < pa < gross and 0 < pp < total):
+        return None
+    return round((total - pp) / ((gross - pa) / PING) / 10000, 1)
 def bkey(addr):
     a = re.sub(r"\s+", "", (addr or "").translate(TR))
     m = re.match(r"^(.*?\d+(?:之\d+)?號)", a)
@@ -38,6 +50,8 @@ def flags(r):
     if re.search("增建|未登記|頂樓加蓋|陽台外推|陽臺外推|夾層", b): v |= 4096
     if re.search("傢俱|家具|裝潢|家電", b): v |= 8192
     if "毛胚" in b: v |= 16384
+    if re.search('持分買賣|持分交易|部分持分|部分權利|應有部分|非全部持分', b): v |= 65536
+    if ('車位' in r['交易標的'] or r.get('車位類別')) and comparable_unit(r) is None: v |= 131072
     u = f(r["單價元平方公尺"])
     if not (u and u > 0): v |= 32768
     return v
@@ -46,7 +60,7 @@ def load_resale(con, date_quality=None):
     rows, quality = valid_sale_rows(dict(r) for r in con.execute("select rowid rid,* from resale"))
     if date_quality is not None: date_quality.update(quality)
     for r in rows:
-        if r["建物型態"] not in RESID or not r["交易標的"].startswith("房地"): continue
+        if r["建物型態"] not in RESID | {'其他', '辦公商業大樓', '工廠', '廠辦', '店面(店舖)', '店面(店鋪)'} or not r["交易標的"].startswith("房地"): continue
         d, _ = transaction_date(r["交易年月日"]); bk, rest = bkey(r["土地位置建物門牌"])
         if not d or not bk: continue
         tp, pp = f(r["總價元"]) or 0, f(r["車位總價元"]) or 0

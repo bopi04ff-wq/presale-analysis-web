@@ -19,7 +19,7 @@ from transaction_dates import transaction_date
 def record(date, ident):
     return dict(season='115S4', county_code='a', county='臺北市', **{
         '鄉鎮市區': '合成區', '建案名稱': '合成建案', '交易年月日': date,
-        '編號': ident, '建物型態': '公寓(5樓含以下無電梯)', '交易標的': '房地(土地+建物)',
+        '主要用途': '住家用', '編號': ident, '建物型態': '公寓(5樓含以下無電梯)', '交易標的': '房地(土地+建物)',
         '土地位置建物門牌': '臺北市合成區合成路1號', '備註': '', '棟及號': 'A棟2號',
         '移轉層次': '二層', '解約情形': '', '總價元': '10000000', '車位總價元': '0',
         '單價元平方公尺': '100000', '建物移轉總面積平方公尺': '100',
@@ -99,7 +99,7 @@ class TransactionDatesTests(unittest.TestCase):
             presale_rows = read('a.json')[0]['rows']
             buildings = read('r/' + res['counties'][0]['d'][0]['f'] + '.json')
             resale_rows = buildings[0]['r']
-            self.assertTrue(all(len(row) == 16 and row[15] == '' for row in resale_rows), 'missing total floors remain empty, never inferred from transferred floor')
+            self.assertTrue(all(len(row) == 17 and row[15] == '' and row[16] == '住家用' for row in resale_rows), 'missing total floors remain empty, never inferred from transferred floor')
             for rows, id_index in [(presale_rows, 16), (resale_rows, 13)]:
                 self.assertEqual(len(rows), 101)
                 self.assertEqual(rows[0][0], 20210101)

@@ -13,24 +13,23 @@
   var edit=document.createElement('button');edit.type='button';edit.id='report-edit';edit.textContent='修改本案／成交／區間';document.querySelector('.actions').after(edit);edit.onclick=function(){window.ReportFlow.show(1,true);window.scrollTo(0,0);};
   function resultSummary(){
     summary.hidden=!state;if(!state)return;
-    var layers=[0,0,0,0],prices=[];
-    Object.values(tf.getCases()).filter(c=>c.status==='included'&&c.snapshot?.identity?.kind==='resale').forEach(function(c){
-      var s=c.snapshot,t=s.transaction,q=s.query.recoveredFrom||s.query,parser=window.ReportSearch;
-      var layer=parser.layer(parser.localAddress(state.address,q.county,q.district),parser.localAddress(t.address||q.building,q.county,q.district));layers[layer]++;
-      if(Number(t.unitPriceManPerPing)>0&&!(t.specialFlags&((s.source||{}).exclusionMask??36863)))prices.push(Number(t.unitPriceManPerPing));
-    });
+    var rows=window.ReportEditor.candidates(),prices=rows.map(c=>window.OneAddress.price(c.t));
     summary.querySelector('strong').textContent=prices.length>=3?Math.min(...prices).toFixed(1)+'～'+Math.max(...prices).toFixed(1)+' 萬／坪':'未查得足夠樣本';
-    summary.querySelector('p').textContent=layers.map((n,i)=>n?['同門牌','同巷弄','同路段','行政區'][i]+' '+n+' 筆':'').filter(Boolean).join(' · ')+'；一般成交 '+prices.length+' 筆';
-    summary.querySelector('small').textContent=prices.length>=3?'已選成交最低至最高。出價區間請到「修改」確認。':'不足 3 筆一般成交，不推估區間；仍可下載。';
+    summary.querySelector('p').textContent='同用途可比成交 '+prices.length+' 筆';
+    summary.querySelector('small').textContent=prices.length>=3?'主要依據最低至最高，請確認。':'條件未齊或不足 3 筆，不推估區間；仍可下載。';
   }
-  var labels={type:'型態',age:'屋齡',floors:'總樓層'};
+  var labels={purpose:'用途',type:'型態',age:'屋齡',floors:'總樓層'};
   function save(){if(!state)return;state.keys=tf.reportKeys();try{localStorage.setItem('ps_one_address_v1',JSON.stringify(state));}catch(e){status.textContent+='；本機儲存失敗';}}
-  function describe(){if(!state)return;source.textContent=Object.keys(labels).map(n=>labels[n]+'：'+(form.elements[n].value?form.elements[n].value+'（'+(state.facts[n]===form.elements[n].value?'依實價登錄帶入':'自行填寫')+'）':'未查得')).join('；');form.dataset.autoFacts=source.textContent;}
+  function describe(){if(!state)return;source.textContent=Object.keys(labels).map(n=>labels[n]+'：'+(form.elements[n].value?form.elements[n].value+'（'+(state.facts[n]===form.elements[n].value?(state.factSources?.[n]||'依實價登錄帶入，請確認'):'自行填寫')+'）':(state.factSources?.[n]||'未查得'))).join('；');form.dataset.autoFacts=source.textContent;}
   function offer(){if(!state)return;if(state.autoOffer)window.ReportEditor.offer();sliders();save();}
-  function select(data){var stored=tf.getCases(),groups=data.groups.map(rows=>rows.filter(x=>stored[JSON.stringify(['resale'].concat(x.r[13]))]?.status!=='excluded'));return window.OneAddress.select(groups,{type:form.elements.type.value,area:form.elements.area.value,parkArea:form.elements.parkArea.value},data.index.meta.excl);}
+  function select(data){var stored=tf.getCases(),groups=data.groups.map(rows=>rows.filter(x=>stored[JSON.stringify(['resale'].concat(x.r[13]))]?.status!=='excluded'));return window.OneAddress.select(groups,window.ReportEditor.subject(),data.index.meta.excl);}
   pending.querySelector('button').onclick=function(){form.elements.confirm.checked=true;form.elements.confirm.dispatchEvent(new Event('input',{bubbles:true}));};
   ['low','high'].forEach(function(n){var range=document.createElement('input');range.type='range';range.min='0.1';range.max='999';range.step='0.1';range.id='offer-'+n+'-slider';range.setAttribute('aria-label',n==='low'?'每坪下限滑桿':'每坪上限滑桿');form.elements[n].after(range);range.oninput=function(){form.elements[n].value=range.value;form.elements[n].dispatchEvent(new Event('input',{bubbles:true}));};});
   function sliders(){['low','high'].forEach(n=>{var r=document.getElementById('offer-'+n+'-slider');r.disabled=form.elements[n].disabled;r.value=form.elements[n].value||'0.1';r.setAttribute('aria-valuetext',(form.elements[n].value||'未查得')+' 萬／坪');});note.textContent=state&&form.elements.low.value?(state.autoOffer?'系統帶入':'自行修改')+'，請確認；參考區間，非估價。':'';pending.hidden=!state||!form.elements.low.value||form.elements.confirm.checked||form.elements.confirm.disabled;pending.firstElementChild.textContent=form.elements.low.value+'～'+form.elements.high.value+' 萬／坪，待確認';resultSummary();}sliders();
+  function setSummary(rows,data){
+    status.textContent=rows.length?['同門牌','同巷弄','同路段','行政區'].map((n,i)=>{var count=rows.filter(x=>x.layer===i).length;return count?n+' '+count+' 筆':'';}).filter(Boolean).join(' · '):'未查得可用成交；仍可下載報告。';
+      if(!window.OneAddress.ready(window.ReportEditor.subject())){var missing=['purpose','type','area','parkArea','age','floor','floors'].filter(n=>form.elements[n].value==='').map(n=>({purpose:'用途',type:'型態',area:'建坪',parkArea:'車位坪數',age:'屋齡',floor:'樓層',floors:'總樓層'})[n]);status.textContent+='；'+(missing.length?'請補'+missing.join('／'):'條件待確認')+'，不算區間。';}if(data&&data.historyStatus==='歷史屬性載入失敗，可自行填寫')status.textContent+='；'+data.historyStatus;state.summary=status.textContent;
+  }
   async function generate(){
     if(running||!input.value.trim()){input.reportValidity();return;}
     var current=++revision,address=input.value;running=true;button.disabled=true;button.setAttribute('aria-busy','true');status.textContent='正在產生：查詢成交…';
@@ -41,22 +40,29 @@
       if(!data){status.textContent=document.getElementById('lookup-status').textContent;return;}
       var same=state&&window.ReportSearch.normal(state.address)===window.ReportSearch.normal(address),autoOffer=same?state.autoOffer:!form.elements.low.value&&!form.elements.high.value;
       if(state&&!same){Object.keys(state.facts).forEach(n=>{if(form.elements[n]&&form.elements[n].value===state.facts[n])form.elements[n].value='';});form.elements.road.value='';form.elements.low.value='';form.elements.high.value='';}
-      var facts=window.OneAddress.facts(address,data.groups[0],new Date().getFullYear()),filled=same?Object.assign({},state.facts):{};
+      var engine=window.OneAddress,year=new Date().getFullYear(),facts=engine.facts(address,[],year),sources={floor:'輸入門牌'},targetFloor=engine.floor(facts.floor);
+      var pools=[
+        [data.groups[0].filter(x=>targetFloor!==null&&engine.floor(engine.transaction(x).floor)===targetFloor),'同門牌同樓層，請確認'],
+        [(data.history||[]).filter(x=>targetFloor!==null&&engine.floor(engine.transaction(x).floor)===targetFloor),'同棟歷史同樓層，推測請確認'],
+        [data.groups[0],'同門牌其他樓層，推測請確認'],
+        [data.history||[],'同棟歷史，推測請確認']
+      ];
+      var merged=engine.mergeFacts(address,pools,year);facts=merged.values;sources=merged.sources;merged.conflicts.forEach(n=>{sources[n]='資料有衝突，請自行確認';});
+      var filled=same?Object.assign({},state.facts):{};
       if(!form.elements.title.value)form.elements.title.value='行情分析書';
       Object.keys(facts).forEach(n=>{if(form.elements[n]&&!form.elements[n].value){form.elements[n].value=facts[n];filled[n]=facts[n];}});
       var rows=select(data);
-      if(!same||state.autoSelection!==false)tf.autoInclude(rows,data.context);lastData=data;state={address:address,facts:filled,autoOffer:autoOffer,autoSelection:same?state.autoSelection:true,keys:tf.reportKeys()};
+      if(!same||state.autoSelection!==false)tf.autoInclude(rows,data.context);lastData=data;state={address:address,facts:filled,factSources:sources,autoOffer:autoOffer,autoSelection:same?state.autoSelection:true,keys:tf.reportKeys()};
       form.elements.road.value=window.ReportSearch.parts(data.place.local).road||'';
-      form.elements.rentEnabled.checked=true;window.ReportEditor.refresh();window.ReportRent.update();window.ReportSearch.render();describe();offer();save();
+      if(form.elements.purpose.value!=='住家')form.elements.rentEnabled.checked=false;window.ReportEditor.refresh();window.ReportRent.update();window.ReportSearch.render();describe();offer();save();
       status.textContent='正在產生：總表、生活圈與租金…';await window.ReportEditor.ready();if(current!==revision)return;
       await window.ReportMap.auto();if(current!==revision)return;
-      status.textContent=rows.length?['同門牌','同巷弄','同路段','行政區'].map((n,i)=>{var count=rows.filter(x=>x.layer===i).length;return count?n+' '+count+' 筆':'';}).filter(Boolean).join(' · '):'未查得可用成交；仍可下載報告。';
-      state.summary=status.textContent;resultSummary();if(window.SearchHistory)window.SearchHistory.add(address,'resale');window.ReportFlow.show(4,true);window.scrollTo(0,0);save();
+      setSummary(rows,data);resultSummary();if(window.SearchHistory)window.SearchHistory.add(address,'resale');window.ReportFlow.show(4,true);window.scrollTo(0,0);save();
     }catch(e){status.textContent='產生未完成，請重試。';}finally{running=false;button.disabled=false;button.removeAttribute('aria-busy');}
   }
   button.onclick=generate;
   input.addEventListener('input',function(){revision++;if(state&&window.ReportSearch.normal(state.address)!==window.ReportSearch.normal(input.value)){Object.keys(state.facts).forEach(n=>{if(form.elements[n]&&form.elements[n].value===state.facts[n])form.elements[n].value='';});if(state.autoOffer){form.elements.low.value='';form.elements.high.value='';}form.elements.road.value='';tf.reportSelection([]);lastData=null;state={address:input.value,facts:{},autoOffer:!form.elements.low.value&&!form.elements.high.value,autoSelection:true,pending:true,keys:[]};window.ReportEditor.refresh();describe();offer();save();}status.textContent='門牌已變更，請重新產生。';});
-  form.addEventListener('input',async function(e){if(!state||e.target===input)return;delete state.facts[e.target.name];if(['low','high'].includes(e.target.name))state.autoOffer=false;if(['area','parkArea','type'].includes(e.target.name)&&state.autoSelection!==false&&!running){if(!lastData){var current=revision,data=await window.ReportSearch.lookup();if(current!==revision||!data||state.autoSelection===false)return;lastData=data;}var rows=select(lastData);tf.autoInclude(rows,lastData.context);window.ReportEditor.refresh();window.ReportSearch.render();window.ReportFlow.selected();}if(['floor','age','area','parkArea','type'].includes(e.target.name)){offer();}else{sliders();}describe();window.ReportEditor.draw();save();});
+  form.addEventListener('input',async function(e){if(!state||e.target===input)return;delete state.facts[e.target.name];if(['low','high'].includes(e.target.name))state.autoOffer=false;if(['area','parkArea','type','purpose','age','floor','floors'].includes(e.target.name)&&state.autoSelection!==false&&!running){if(!lastData){var current=revision,data=await window.ReportSearch.lookup();if(current!==revision||!data||state.autoSelection===false)return;lastData=data;}var rows=select(lastData);tf.autoInclude(rows,lastData.context);window.ReportEditor.refresh();window.ReportSearch.render();window.ReportFlow.selected();setSummary(rows,lastData);}if(['floor','floors','age','area','parkArea','type','purpose'].includes(e.target.name)){offer();}else{sliders();}describe();window.ReportEditor.draw();save();});
   document.getElementById('lookup-results').addEventListener('casechange',function(){if(state)state.autoSelection=false;offer();window.ReportFlow.selected();});
   try{var saved=JSON.parse(localStorage.getItem('ps_one_address_v1')||'null');if(saved&&Array.isArray(saved.keys)&&saved.address===input.value){state=saved;tf.reportSelection(state.keys);window.ReportEditor.refresh();describe();offer();if(!state.pending){window.ReportRent.update();window.ReportEditor.ready().then(()=>window.ReportMap.auto());status.textContent=state.summary||'';}}}catch(e){}
   window.AddressSuggest(input);

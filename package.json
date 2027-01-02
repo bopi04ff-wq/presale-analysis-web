@@ -9,7 +9,8 @@
     "test:one-address": "node tests/one_address.cjs && node tests/one_address_browser.cjs && node tests/home_entry.cjs",
     "test:one-address:acceptance": "node tests/one_address_acceptance.cjs",
     "test:ui-a": "node tests/ui_a_browser.cjs && node tests/ui_a_states.cjs && node tests/ui_a_revision.cjs",
-    "test:card": "node tests/agent_card.cjs && node tests/agent_card_browser.cjs"
+    "test:card": "node tests/agent_card.cjs && node tests/agent_card_browser.cjs",
+    "test:comparable": "node tests/comparable.cjs && node tests/comparable_lookup_races.cjs && node tests/comparable_browser.cjs"
   },
   "devDependencies": {
     "jszip": "3.10.1",

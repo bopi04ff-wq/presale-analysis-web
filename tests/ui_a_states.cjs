@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../app'),out=path.join(os.tmpdir(),engine==='
 const read=p=>JSON.parse(fs.readFileSync(path.join(root,p))),pre=read('data/index.json'),idx=read('data/r/index.json');
 const project=pre.projects.find(p=>p.sc.included>0),county=idx.counties.find(c=>c.d.some(d=>d.sc.included>0)),district=county.d.find(d=>d.sc.included>0),building=read('data/r/'+district.f+'.json').find(b=>b.r.some(r=>r[3]&&!(r[8]&idx.meta.excl)));
 const code='d_1234567890123456',address='臺北市合成區合成路1段12巷3弄10號';
-const row=(id,a)=>[20261210,2,1200,40,30,'3/2/1',0,80,0,'','二樓','公寓','房地(土地+建物)',['115S3','a',id],[a,'12000000','121000','99.17','0','0','','','公寓(5樓含以下無電梯)','二層','0800101','房地(土地+建物)']];
+const row=(id,a)=>[20261210,2,1200,40,30,'3/2/1',0,80,0,'','二樓','公寓','房地(土地+建物)',['115S3','a',id],[a,'12000000','121000','99.17','0','0','','','公寓(5樓含以下無電梯)','二層','0800101','房地(土地+建物)'],'五層','住家用'];
 const fixtures=['合成路1段12巷3弄10號','合成路1段12巷3弄11號','合成路1段20號','另一街10號'].map((a,i)=>({id:String(i),a,r:[row('ui-'+i,'臺北市合成區'+a)]}));
 fixtures[3].r=Array.from({length:35},(_,i)=>row('other-'+i,'臺北市合成區另一街10號'));
 const reportIndex={meta:{built:'2027-01-01',date_min:20250101,date_max:20261231,excl:36863,flags:{親友:1}},counties:[{c:'a',n:'臺北市',d:[{n:'合成區',f:code}]}]};
@@ -40,7 +40,7 @@ await page.goto(base+'#guide');await page.locator('.guide').waitFor();await capt
 await page.goto(base);await page.locator('#recent-searches').waitFor();await capture('home-recent');
 // Four report steps, all supplementary disclosures, each layer and state.
 await page.route('**/data/r/index.json',r=>r.fulfill({json:reportIndex}));await page.route('**/data/r/'+code+'.json',r=>r.fulfill({json:fixtures}));
-await page.evaluate(a=>localStorage.setItem('ps_report_subject_v1',JSON.stringify({address:a,title:'舊版本案',ask:'1600',area:'30',parkArea:'0'})),address);
+await page.evaluate(a=>localStorage.setItem('ps_report_subject_v1',JSON.stringify({address:a,purpose:'住家',type:'公寓',age:'36',floor:'2',floors:'5',area:'30',parkArea:'0',title:'舊版本案',ask:'1600',area:'30',parkArea:'0'})),address);
 await page.goto(base+'/report.html');await page.waitForFunction(()=>!!window.ReportFlow);assert.equal(await page.locator('[name=address]').inputValue(),address);assert.equal(await page.locator('[name=title]').inputValue(),'舊版本案');await capture('report-step1-legacy');await page.locator('[data-step="3"]').click();await page.evaluate(()=>scrollTo(0,0));await capture('report-step3-empty');assert.equal(await page.locator('#eligibility').innerText(),'樣本 0 筆，不足 3 筆。');assert.equal(await page.locator('#price-reference').innerText(),'');await page.locator('[data-step="1"]').click();
 for(const id of ['subject-extra','subject-photos','subject-help','rent-extra','listings-extra']){if(id==='subject-help')await page.locator('#pageInfo>summary').click();await page.locator('#'+id+'>summary').click();await page.locator('#'+id).scrollIntoViewIfNeeded();await capture('report-'+id);await page.locator('#'+id+'>summary').click();if(id==='subject-help')await page.locator('#pageInfo>summary').click();}
 await page.locator('#flow-next').click();await page.locator('[data-layer="0"] .lookup-card').waitFor();await capture('report-step2');await page.locator('#pageInfo>summary').click();await page.locator('#pageInfo .inline-help').filter({has:page.locator('#lookup-data-description')}).locator('summary').click();await capture('report-data-description');await page.locator('#pageInfo>summary').click();
