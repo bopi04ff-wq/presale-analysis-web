@@ -49,7 +49,14 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
       - name: 檢查桌機與手機畫面、報告分層門牌查詢
-        run: npm run test:browser
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:browser 2>&1 | tee browser-test.log || {
+            msg=$(grep -v '^PASS' browser-test.log | tail -n 40 | head -c 3500 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}')
+            echo "::error title=browser test::$msg"
+            exit 1
+          }
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app
