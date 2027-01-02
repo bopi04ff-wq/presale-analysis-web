@@ -416,6 +416,7 @@ async function run() {
       await Promise.all([rp.waitForEvent('load'), rp.locator('#backup-file').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:backupBytes})]);
       await rp.waitForFunction(() => document.querySelector('#backup-status')?.textContent.includes('匯入完成'));
       await rp.locator('.my-tabs a[href="#favorites"]').click();
+      await rp.waitForFunction(t => document.body.innerText.includes(t), '建案收藏（1）');
       assert((await rp.locator('body').innerText()).includes('建案收藏（1）'));
       assert((await rp.locator('body').innerText()).includes('門牌收藏（1）'));
       assert((await rp.locator('body').innerText()).includes('案例與註記（2）'));
@@ -428,6 +429,7 @@ async function run() {
       await Promise.all([rp.waitForEvent('load'), rp.locator('#backup-file').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:backupBytes})]);
       await rp.waitForFunction(() => document.querySelector('#backup-status')?.textContent.includes('匯入完成'));
       await rp.locator('.my-tabs a[href="#favorites"]').click();
+      await rp.waitForFunction(t => document.body.innerText.includes(t), '本機新註記');
       assert((await rp.locator('body').innerText()).includes('本機新註記'));
       assert((await rp.locator('body').innerText()).includes('案例與註記（2）'));
       await rp.locator('[data-filter-open="1"]').click();
