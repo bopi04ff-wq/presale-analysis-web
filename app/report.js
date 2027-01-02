@@ -132,11 +132,11 @@
     if(val('condition')&&!inlineCondition()){var lines=val('condition').split(/\r?\n/).flatMap(line=>line.match(/.{1,45}/gu)||['']);balanced(lines,10).forEach(function(part,i){photoPages.push(page('01 本案基本資料','屋況說明','<h2>屋況與現場說明'+(i?'｜續 '+(i+1):'')+'</h2><p class="sub">使用者提供，未經本工具查證；待確認事項請另向屋主或專業人員核實。</p><div class="condition-text">'+esc(part.join('\n'))+'</div>','condition-page'));});}
     var chapters=[['01','本案基本資料','門牌、登記面積與開價',[subjectPage()].concat(photoPages)],['02','成交與出價建議','可比成交、出價區間與分布',advice.concat(maps)],['04','生活圈與環境','政府開放資料與直線距離',life.concat(window.ReportMap.sourcesPage(page))],[form.elements.rentEnabled.checked?'06':'05','成交總表','最相近三十筆以內與比較條件',tables]];
     var rental=window.ReportRent.pages(page);if(rental.length)chapters.splice(chapters.length-1,0,['05','租金與收租試算','租約比較與毛投報情境',rental]);
-    var listings=window.ReportListings.pages(page,val('listings'));if(listings.length)chapters.splice(2,0,['03','周邊在售物件','手動刊登資料，開價不是成交價',listings]);
-    var start=3;chapters.forEach(function(c){c[4]=start;start+=1+c[3].length;});
+    var listings=window.ReportListings.pages(page,val('listings'),subject(),priceStats());if(listings.length)chapters.splice(2,0,['03','周邊在售物件','手動刊登資料，開價不是成交價',listings]);
+    var start=3;chapters.forEach(function(c){c[4]=start;start+=(c[0]==='03'?0:1)+c[3].length;});
     var card=window.AgentCard.read();if(!window.AgentCard.complete(card))card=null;
     var pages=[page('','','<div class="cover"><i></i><b>'+esc(val('title') || '案名未填')+'</b>'+(val('address')?'<p class="cover-address">'+esc(val('address'))+'</p>':'')+'</div>'+(card?'<div class="agent-cover"><i></i><span>'+esc(window.AgentCard.cover(card))+'</span></div>':''),'cover-page'),page('','','<h2>簡報目錄</h2><div class="toc">'+chapters.map(function(c){return '<div><em>'+c[0]+'</em><span><b>'+c[1]+'</b><small>'+c[2]+'</small></span><strong>'+String(c[4]).padStart(2,'0')+'</strong></div>';}).join('')+'</div><p class="toc-note">依本次已填資料編排；租金章為選填，成交總表依序編號。</p>','toc-page')];
-    chapters.forEach(function(c){pages.push(divider(c[0],c[1],c[2]));pages=pages.concat(c[3]);});
+    chapters.forEach(function(c){if(c[0]!=='03')pages.push(divider(c[0],c[1],c[2]));pages=pages.concat(c[3]);});
     if(card)pages.push(page('','','<h2>聯絡我</h2><div class="agent-contact"><div class="agent-identity">'+(card.photo?'<img class="agent-portrait" src="'+card.photo+'" alt="名片照片">':'')+'<div class="agent-details"><h3>'+esc(card.name)+'</h3>'+(card.title?'<p>'+esc(card.title)+'</p>':'')+'<p class="agent-company">'+esc(card.company)+'</p>'+(card.shop?'<p>'+esc(card.shop)+'</p>':'')+'<p class="agent-mobile">'+esc(card.mobile)+'</p>'+(card.license?'<p>營業員證號：'+esc(card.license)+'</p>':'')+(card.line?'<p>LINE ID：'+esc(card.line)+'</p>':'')+'</div></div>'+(card.qr?'<div class="agent-qr"><img src="'+card.qr+'" alt="LINE QR"><p>LINE</p></div>':'')+'</div>','agent-contact-page'));
     pages[pages.length-1].html+='<div class="agent-brand">以實價行情簿製作</div>';
     var date=new Date().toLocaleDateString('sv-SE').replace(/-/g,'/');
@@ -226,6 +226,7 @@
     form.elements.rentEnabled.checked=saved.rentEnabled==='on';
     window.ReportMap.init(draw);
     window.ReportRent.init(form,draw);
+    window.ReportListings.init(form,function(){save();draw();});
     refreshCases();
     window.ReportSearch.init(form.elements.address,function(){refreshCases(window.TransactionFilter.getCases());});
     if(saved.primary){form.elements.primary.value=String(saved.primary);loadTable();}

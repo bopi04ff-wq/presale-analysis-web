@@ -1,4 +1,4 @@
-require('./legacy_navigation.cjs');
+﻿require('./legacy_navigation.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../app');
@@ -12,7 +12,7 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch();try{
  for(const width of [375,1280]){const context=await browser.newContext({viewport:{width,height:900}}),page=await context.newPage(),errors=[],outgoing=[];const base='http://127.0.0.1:'+server.address().port;
  page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base)&&!r.url().startsWith('blob:')&&!r.url().startsWith('data:'))outgoing.push(r.url());});
- await page.addInitScript(()=>localStorage.setItem('ps_report_subject_v1',JSON.stringify({title:'合成租金驗收',address:'合成市合成區合成路12號',ask:'1980',area:'30',parkArea:'0',parkPrice:'0'})));
+ await page.addInitScript(()=>localStorage.setItem('ps_report_subject_v1',JSON.stringify({title:'合成租金驗收',address:'合成市合成區合成路12號',purpose:'住家',type:'公寓',ask:'1980',area:'30',parkArea:'0',parkPrice:'0'})));
  await page.goto(base+'/report.html');assert.equal(await page.locator('.rent-page').count(),0);
  await page.locator('[name=rentEnabled]').check();await page.waitForFunction(()=>window.ReportRent.status()==='ready');
  await page.locator('[name=rentCost]').fill('1980');await page.locator('[name=rentCost2]').fill('2100');await page.locator('[name=rentCost3]').fill('2300');await page.locator('[name=rentMonthly]').fill('35100');
@@ -31,7 +31,16 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
  for(const cityAddress of ['新竹市東區合成路12號','嘉義市西區合成路12號']){await page.locator('[name=address]').fill(cityAddress);await page.waitForFunction(()=>window.ReportRent.status()==='ready');assert.equal(await page.locator('.rent-table-page tbody tr').count(),4);}
  await page.locator('[name=rentEnabled]').uncheck();assert.equal(await page.locator('.rent-page').count(),0);
  await page.locator('[name=listings]').fill('合成路|2/5|30|1800|3房|https://example.invalid/private|2027-01-01|<script>合成文字</script>');
- assert.equal(await page.locator('.listing-page').count(),1);assert.match(await page.locator('.listing-page').innerText(),/開價不是成交價/);assert.match(await page.locator('.listing-page').innerText(),/60/);assert.equal(await page.locator('.listing-page script').count(),0);
+ assert.equal(await page.locator('.listing-page').count(),1);assert.match(await page.locator('.listing-page').innerText(),/開價不是成交價/);assert.match(await page.locator('.listing-page').innerText(),/車位未拆，不比較/);assert.equal(await page.locator('.listing-page script').count(),0);
+
+ await page.locator('[name=listings]').fill('來源,網址,地址,型態,用途,樓層,總樓層,總建坪,車位坪,屋齡,開價,車位價,查閱日\n甲房仲,https://example.test/a,合成路10號,公寓,住家,2,5,30,0,36,"1,800",0,2027-01-02\n乙房仲,https://example.test/b,合成路10號,公寓,住家,二樓,5,30.2,0,36,1850,0,2027-01-02\n丙房仲,https://example.test/c,合成路10號,店面,商業,1,5,30,0,36,1900,0,2027-01-02');
+ assert.equal(await page.locator('.listing-page').count(),1);assert.equal(await page.locator('.listing-page tbody tr').count(),1);assert.match(await page.locator('#listings-status').innerText(),/3 筆／2 戶/);assert.match(await page.locator('.listing-page').innerText(),/甲房仲.*1,800/s);assert.match(await page.locator('.listing-page').innerText(),/乙房仲.*1,850/s);assert.match(await page.locator('.listing-page').innerText(),/60 萬／坪/);assert.match(await page.locator('.listing-page').innerText(),/61.3 萬／坪/);
+  await page.evaluate(()=>document.querySelector('.listing-edit button[data-split]').click());await page.waitForFunction(()=>document.getElementById('listings-status').textContent.includes('3 筆／3 戶'));
+ const exportWait=page.waitForEvent('download');await page.locator('#listings-export').click();const exported=JSON.parse(await (await exportWait).path().then(p=>fs.readFileSync(p,'utf8')));assert.equal(exported.rows.length,3);assert.equal(exported.rows[0].ask,1800);
+ await page.locator('[name=listings]').fill('');assert.equal(await page.locator('.listing-page').count(),0);assert.doesNotMatch(await page.locator('.toc').innerText(),/周邊在售/);
+  await page.locator('#listings-import').setInputFiles({name:'listings.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(exported))});assert.equal(await page.locator('.listing-page').count(),1);assert.equal(await page.locator('.listing-page tbody tr').count(),2);
+ await page.emulateMedia({media:'print'});assert.equal(await page.locator('.listing-page').count(),1);assert.deepEqual(await page.locator('.listing-page').evaluateAll(ps=>ps.filter(p=>p.querySelector('.table-key').getBoundingClientRect().bottom>p.querySelector('.foot').getBoundingClientRect().top).map(p=>p.className)),[]);assert((await page.pdf({preferCSSPageSize:true,printBackground:true})).length>10000);await page.emulateMedia({media:'screen'});
+ const listingText=await page.locator('.listing-page').innerText(),slideDownload=page.waitForEvent('download');await page.locator('#pptx').click();const listingZip=await require('jszip').loadAsync(fs.readFileSync(await (await slideDownload).path())),listingSlides=Object.keys(listingZip.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n));const slideText=[];for(const name of listingSlides)slideText.push(Array.from((await listingZip.file(name).async('string')).matchAll(/<a:t>([\s\S]*?)<\/a:t>/g),m=>m[1].replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'")).join(''));assert.equal(slideText.filter(t=>t.includes('附近在售')).length,1);assert(slideText.some(t=>t.includes(listingText.replace(/\s/g,''))||t.includes('甲房仲')));
 
  await page.locator('[name=listings]').fill(Array.from({length:4},()=>['合成路10號','層'.repeat(60),30,1800,'格'.repeat(60),'來源'.repeat(100),'2027-01-01','屋況'.repeat(50)].join('|')).join('\n'));
  assert.equal(await page.locator('[name=listings]').evaluate(e=>e.checkValidity()),true);

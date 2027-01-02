@@ -1,10 +1,11 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>產生行情分析書｜實價行情簿</title>
 <link rel="stylesheet" href="report.css">
+<link rel="stylesheet" href="report-listings.css">
 <link rel="stylesheet" href="theme.css">
 </head>
 <body>
@@ -64,10 +65,14 @@
     <label class="wide">屋況與照片說明<textarea name="condition" maxlength="1200" rows="4" placeholder="請填你已確認的屋況；尚未確認的漏水、增建等請標待確認。"></textarea></label>
     <fieldset class="wide">
       <legend>第 03 章：周邊在售（選填）</legend>
-      <p class="hint wide">自行整理後從試算表貼上；每行一個物件，依序 8 欄：路段、樓層、坪數、開價（萬）、格局、來源、查閱日、說明。用 Tab 或 | 分隔。不明留空；查閱日用 YYYY-MM-DD。最多 60 筆。</p>
-      <label class="wide">貼上在售比較<textarea name="listings" maxlength="30000" rows="5" placeholder="合成路 | 2/5 | 30 | 1800 | 3房2廳 | 自行查閱來源 | 2027-01-01 | 屋況待確認"></textarea></label>
+      <p class="hint wide">一次貼多筆：整頁文字、條列或含表頭的表格／CSV。缺值請展開補齊，最多 60 筆。</p>
+      <label class="wide">貼上在售比較<textarea name="listings" maxlength="100000" rows="5" placeholder="地址：合成路10號&#10;型態：公寓　用途：住家&#10;總建坪：30坪　開價：1800萬"></textarea></label>
+      <input type="hidden" name="listingsData">
+      <div class="wide listing-actions"><button type="button" id="listings-add">新增一筆</button><button type="button" id="listings-export">匯出</button><label class="listing-import">匯入<input id="listings-import" type="file" accept="application/json,.json"></label></div>
       <p id="listings-status" class="wide hint" role="status"></p>
-      <p class="hint wide">這裡不會讀取貼入的網址。開價不是成交價，不列入出價樣本；沒有貼入就省略整章。</p>
+      <p id="listings-errors" class="wide hint" role="status"></p>
+      <div id="listings-editor" class="wide"></div>
+      <details class="wide"><summary>ⓘ 判讀方式</summary><p class="hint">僅存本機，不讀取網址。新貼上／匯入會取代清單，請先匯出備份。用途、型態、坪數與日期不明或僅摘要列待核；逾 30 天標「上次看到」。完整門牌與樓層等吻合才合併，可拆開。無車位請填坪數與價款皆 0。報告最多六戶、每戶兩家，完整資料留在清單。</p><p class="hint">舊八欄仍可貼：路段、樓層、坪數、開價（萬）、格局、來源、查閱日、說明，以 Tab 或 | 分隔。查閱日用 YYYY-MM-DD。</p></details>
     </fieldset>
     <fieldset class="wide" id="rent-editor">
       <legend>租金與收租試算（選填）</legend>
