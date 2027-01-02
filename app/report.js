@@ -59,9 +59,13 @@
     if(result.ageDifference!==null)out.push('屋齡差 '+result.ageDifference+' 年');
     return out;
   }
+  var comparisonResult=null, comparisonSubject='';
+  function currentComparison(){return comparisonSubject===JSON.stringify(subject())?comparisonResult:null;}
+  function comparisonProfile(){return currentComparison()?.profile||{area:.3,age:10,months:24,asOf:new Date().toISOString()};}
+  function comparisonNotice(){var result=currentComparison();return result?[result.relaxations.length?'已放寬：'+result.relaxations.join('；')+'。可信度較低。':'',result.reason].filter(Boolean).join(' '):'';}
   function eligible(c) {
     var mask=Number.isInteger(c.source.exclusionMask)?c.source.exclusionMask:36863;
-    return !(c.t.specialFlags&(mask|65536))&&window.OneAddress.matches(c.t,subject()).ok;
+    return !(c.t.specialFlags&(mask|65536))&&window.OneAddress.matches(c.t,subject(),undefined,comparisonProfile()).ok;
   }
   function qualified() {
     var rows=cases.filter(eligible),prices=rows.map(c=>Number(c.t.unitPriceManPerPing)).sort((a,b)=>a-b);
@@ -84,8 +88,9 @@
   }
   function page(section,right,body,kind) { return {html:(section ? '<div class="head"><span>'+section+'</span><span>'+right+'</span></div>' : '')+body,kind:kind || ''}; }
   function divider(no,title,note) { return page(no+' '+title,'分章首頁','<div class="divider"><em>'+no+'</em><div>'+title+'<small>'+note+'</small></div></div>','chapter-page'); }
+  function inlineCondition(){return !val('ask')&&val('condition').length<=160;}
   function subjectPage() {
-    var unit=subjectUnit(), visual=window.ReportMap.subjectHTML(), facts=[];
+    var unit=subjectUnit(), visual=window.ReportMap.subjectHTML(), facts=[];var summary='<div class="subject-summary"><span>本案用途</span><b>'+esc(val('purpose')||'待確認')+'</b><span>建物型態</span><b>'+esc(val('type')||'待確認')+'</b><p>開價未提供；仍可比較同類成交。</p>'+(inlineCondition()&&val('condition')?'<p class="subject-condition">'+esc(val('condition'))+'</p>':'')+'</div>';
     if(val('area'))facts.push(['登記建坪',num(val('area'))+' 坪']);
     if(val('floor')&&val('floors'))facts.push(['所在／總樓層',val('floor')+'／'+val('floors')+' 樓']);
     else if(val('floor'))facts.push(['所在樓層',val('floor')+' 樓']);
@@ -93,7 +98,7 @@
     if(val('land'))facts.push(['土地坪數',num(val('land'))+' 坪']);
     if(val('age')!=='')facts.push(['屋齡','約 '+num(val('age'),1)+' 年']);
 
-    return page('01 本案基本資料','', '<h2>'+esc(val('title') || '本案基本資料')+'</h2>'+(val('address')?'<p class="sub">'+esc(val('address'))+'</p>':'')+'<div class="subject-main'+(visual?'':' no-map')+'"><div>'+(val('ask')?'<p class="price-label">本案開價</p><div class="price">'+num(val('ask'))+'<small>萬元</small></div><div class="unit">'+(unit ? num(unit)+' 萬／坪' : '單價待確認')+'</div><p class="small">'+(unit ? '依輸入開價與扣車位坪數換算。' : '車位坪數、車位價不明時，不推算單價。')+'</p>':'')+(val('layout')?'<p class="small">格局：'+esc(val('layout'))+'</p>':'')+'</div>'+(visual?'<div class="subject-visual">'+visual+'</div>':'')+'</div>'+(facts.length?'<div class="facts" style="grid-template-columns:repeat('+facts.length+',1fr)">'+facts.map(function(f){return '<div><span>'+f[0]+'</span><b>'+esc(f[1])+'</b></div>';}).join('')+'</div>':'')+'<p class="small">'+esc(form.dataset.autoFacts || '本案資料由使用者輸入，請核對權狀與現況；不是官方估價。')+'</p>','subject-page');
+    return page('01 本案基本資料','', '<h2>'+esc(val('title') || '本案基本資料')+'</h2>'+(val('address')?'<p class="sub">'+esc(val('address'))+'</p>':'')+'<div class="subject-main'+(visual?'':' no-map')+'"><div>'+(val('ask')?'<p class="price-label">本案開價</p><div class="price">'+num(val('ask'))+'<small>萬元</small></div><div class="unit">'+(unit ? num(unit)+' 萬／坪' : '單價待確認')+'</div><p class="small">'+(unit ? '依輸入開價與扣車位坪數換算。' : '車位坪數、車位價不明時，不推算單價。')+'</p>':summary)+(val('layout')?'<p class="small">格局：'+esc(val('layout'))+'</p>':'')+'</div>'+(visual?'<div class="subject-visual">'+visual+'</div>':'')+'</div>'+(facts.length?'<div class="facts" style="grid-template-columns:repeat('+facts.length+',1fr)">'+facts.map(function(f){return '<div><span>'+f[0]+'</span><b>'+esc(f[1])+'</b></div>';}).join('')+'</div>':'')+'<p class="small">'+esc(form.dataset.autoFacts || '本案資料由使用者輸入，請核對權狀與現況；不是官方估價。')+'</p>','subject-page');
   }
   function balanced(items,max) {
     if (!items.length) return [];
@@ -102,19 +107,20 @@
   }
   function advicePages() {
     var rows=candidates(),stats=priceStats(),low=Number(val('low')),high=Number(val('high')),ok=rows.length>=3&&form.elements.confirm.checked&&low>0&&high>=low;
-    var shown=rows.map(c=>{var t=c.t,match=window.OneAddress.matches(t,subject());return '<div class="comp'+(c.key===val('primary')?' primary':'')+'"><div class="comp-detail"><b>'+esc(address(c))+'</b><span>'+esc([t.floor,t.date,t.mainUse].filter(Boolean).join('・'))+'</span><div class="comp-tags">'+comparison(c).map(x=>tag(x)).join('')+'</div><p class="comp-reason">像在哪：同用途、同型態、同樓層性質<br>差在哪：建坪 '+Math.round(match.areaDifference*100)+'%，屋齡 '+match.ageDifference+' 年</p>'+(c.reason?'<p>'+esc(c.reason)+'</p>':'')+'</div><div class="comp-value"><strong>'+num(t.unitPriceManPerPing,1)+'</strong><span>主要依據</span></div></div>';}).join('');
+    var shown=rows.map(c=>{var t=c.t,match=window.OneAddress.matches(t,subject()),warnings=window.OneAddress.warnings(t,subject());return '<div class="comp'+(c.key===val('primary')?' primary':'')+'"><div class="comp-detail"><b>'+esc(address(c))+'</b><span>'+esc([t.floor,t.date,t.mainUse].filter(Boolean).join('・'))+'</span><div class="comp-tags">'+comparison(c).map(x=>tag(x)).join('')+'</div><p class="comp-reason">像在哪：同用途、同型態、同樓層性質<br>差在哪：建坪 '+Math.round(match.areaDifference*100)+'%，屋齡 '+match.ageDifference+' 年'+(warnings.length?'<br><strong class="comp-warning">注意：'+esc(warnings.join('；'))+'</strong>':'')+'</p>'+(c.reason?'<p>'+esc(c.reason)+'</p>':'')+'</div><div class="comp-value"><strong>'+num(t.unitPriceManPerPing,1)+'</strong><span>主要依據</span></div></div>';}).join('');
     var box=ok?'<span>使用者確認出價區間</span><div class="range-value"><b>'+num(low,1)+'–'+num(high,1)+'</b><span>萬／坪</span></div>':rows.length>=3?'<span>可比成交中位數</span><div class="range-value"><b>'+num(stats.mid,1)+'</b><span>萬／坪</span></div>':'<span>可比成交不足 3 筆</span>';
-    var why=rows.length<3?'本案條件未齊或合格成交不足，不提供區間。':ok?'同用途主要依據，仍須核對屋況及個別差異。':'區間待確認；參考區間，非估價。';
-    return [page('02 成交與出價建議','價格判讀','<h2>'+(ok?'本案建議出價每坪 '+num(low,1)+'～'+num(high,1)+' 萬':'相近成交比較')+'</h2><div class="advice"><div class="range">'+box+(primaryCase()?'<div class="basis">成交依據 '+num(primaryCase().t.unitPriceManPerPing)+' 萬／坪</div>':'')+'<p>'+why+(wideRange()?'<br>上下限差距超過 20%，請核對。':'')+'</p><p>主要依據 '+rows.length+' 筆</p></div><div class="comps"><h3><span>條件接近的成交</span><span>單價（萬／坪）</span></h3>'+(shown||'<div class="comp-empty">未查得足夠可比成交。</div>')+'</div></div><div class="note"><b>參考方式</b><span>'+esc(val('reason')||'依同用途、型態、建坪、屋齡及樓層性質篩選。')+'<small>參考區間，非估價。不同用途、特殊／持分、車位拆分不明及偏離中位數逾20%未計入。</small></span></div>','advice-page')];
+    var why=rows.length<3?esc(currentComparison()?.reason||'本案條件未齊或合格成交不足，不提供區間。'):ok?'同用途主要依據，仍須核對屋況及個別差異。':'區間待確認；參考區間，非估價。';
+    return [page('02 成交與出價建議','價格判讀','<h2>'+(ok?'本案建議出價每坪 '+num(low,1)+'～'+num(high,1)+' 萬':'相近成交比較')+'</h2><div class="advice"><div class="range">'+box+(primaryCase()?'<div class="basis">成交依據 '+num(primaryCase().t.unitPriceManPerPing)+' 萬／坪</div>':'')+'<p>'+why+(wideRange()?'<br>上下限差距超過 20%，請核對。':'')+'</p><p>主要依據 '+rows.length+' 筆</p></div><div class="comps"><h3><span>條件接近的成交</span><span>單價（萬／坪）</span></h3>'+(shown||'<div class="comp-empty"><b>為什麼沒有區間？</b><p>'+esc(currentComparison()?.reason||'請補齊本案條件並查詢成交。')+'</p>'+(currentComparison()?.attempts.length?'<small>最後一段篩選後剩餘筆數（'+esc(currentComparison().attempts.at(-1).scope)+'）</small><ol>'+currentComparison().attempts.at(-1).steps.filter(x=>x.key!=="subject").map(x=>'<li>'+esc(x.label)+'：'+x.remaining+' 筆</li>').join('')+'</ol>':'')+'</div>')+'</div></div><div class="note"><b>參考方式</b><span>'+esc(comparisonNotice()||val('reason')||'依同用途、型態、建坪、屋齡及樓層性質篩選。')+'<small>參考區間，非估價。不同用途、特殊／持分、車位拆分不明及偏離中位數逾20%未計入。</small></span></div>','advice-page')];
   }
   function tablePages() {
-    var section=(form.elements.rentEnabled.checked?'06':'05')+' 完整成交總表', hasMap=window.ReportMap.distributionPages(page).length>0;
-    if (!table.length) return [page(section,'逐筆成交','<h2>成交總表</h2><p class="empty-table">'+esc(tableMessage || '請先納入中古成交並填寫總表路街名。')+'</p>','table-page')];
-    return balanced(table,10).map(function(group,i){
+    var section=(form.elements.rentEnabled.checked?'06':'05')+' 成交總表', hasMap=window.ReportMap.distributionPages(page).length>0;
+    if (!table.length) return [page(section,'逐筆成交','<h2>成交總表</h2><div class="empty-table"><div class="empty-count"><b>0</b><span>筆可列成交</span></div><div class="empty-info"><strong>本次沒有可列的成交資料</strong><p>'+esc(tableMessage || '本次未查得可列成交。')+'</p><small>只列出有資料的成交。可回前面補正已確認的用途、型態或路街資料，再重新查詢；未查得的欄位不會推定，也不會補造成交。</small></div></div>','table-page')];
+    var display=window.OneAddress.closest(table,subject(),undefined,30);
+    return balanced(display,10).map(function(group,i){
       var rows=group.map(function(x){var r=x.r, raw=r[14] || [], c={t:{address:raw[0],floor:raw[9] || r[10],completionDate:raw[10],netAreaPing:r[4],mainUse:r[16],buildingType:raw[8],totalFloors:r[15],buildingAreaSqm:raw[3],parkingAreaSqm:raw[4]},q:{building:x.a,county:x.county,district:x.district}};
         return '<tr><td>'+esc(String(r[0] || '').replace(/^(\d{4})(\d{2})(\d{2})$/,'$1/$2/$3') || '未查得')+'</td><td>'+esc(x.a)+'<small>'+esc(r[16]||'用途未查得')+'</small></td><td>'+esc(raw[9] || r[10] || (r[1]!=null ? r[1]+'樓' : '未查得'))+'</td><td>'+num(r[4])+'</td><td>'+num(r[2],0)+'</td><td>'+(positive(r[3]) ? num(r[3]) : '未查得')+'</td><td class="map-placeholder">'+esc(window.ReportMap.mapNumber(raw[0] || x.a,x.county,x.district))+'</td><td>'+comparison(c).map(function(t){return tag(t);}).join('')+tags(r[8])+'</td></tr>';
       }).join('');
-      return page(section,'逐筆成交','<h2>'+esc(val('road'))+esc(tableType)+'成交表'+(i ? '｜續 '+(i+1) : '')+'</h2><p class="sub">'+esc(district)+'・'+esc(val('purpose'))+'、同路街、同型態，共 '+table.length+' 筆；含特殊交易，請依標籤判讀。'+(hasMap?'圖號對照第 02 章成交分布。':'圖號供辨識同一門牌；本次未繪製成交分布圖。')+'</p><table><colgroup><col class="date-col"><col class="address-col"><col class="floor-col"><col class="area-col"><col class="total-col"><col class="unit-col"><col class="map-col"><col></colgroup><thead><tr><th>成交日</th><th>地址</th><th>樓層</th><th>建坪¹</th><th>總價（萬）</th><th>單價（萬／坪）</th><th>圖號</th><th>比較標籤</th></tr></thead><tbody>'+rows+'</tbody></table><p class="table-key">¹ 建坪不含車位；總價含車位。單價扣除車位面積與價款；拆分不明標示待確認。＊ 表示該圖號尚未定位。</p>','table-page');
+      return page(section,'逐筆成交','<h2>'+esc(val('road'))+esc(tableType)+'成交表'+(i ? '｜續 '+(i+1) : '')+'</h2><p class="sub">'+esc(district)+'・'+esc(val('purpose'))+'、同路街、同型態，共 '+table.length+' 筆，列出最相近 '+display.length+' 筆（最多 30 筆）；依可比條件、坪數差、屋齡差、日期排序。'+(hasMap?'圖號對照第 02 章成交分布。':'圖號供辨識同一門牌；本次未繪製成交分布圖。')+'</p><table><colgroup><col class="date-col"><col class="address-col"><col class="floor-col"><col class="area-col"><col class="total-col"><col class="unit-col"><col class="map-col"><col></colgroup><thead><tr><th>成交日</th><th>地址</th><th>樓層</th><th>建坪¹</th><th>總價（萬）</th><th>單價（萬／坪）</th><th>圖號</th><th>比較標籤</th></tr></thead><tbody>'+rows+'</tbody></table><p class="table-key">¹ 建坪不含車位；總價含車位。單價扣除車位面積與價款；拆分不明標示待確認。＊ 表示該圖號尚未定位。</p>','table-page');
     });
   }
   function draw() {
@@ -122,8 +128,8 @@
     var advice=advicePages(), tables=tablePages(), photoPages=[], maps=window.ReportMap.distributionPages(page), life=window.ReportMap.lifePages(page);
     if(photos.length)photoPages.push(page('01 本案基本資料','物件照片','<div class="single-photo"><img class="subject-photo" src="'+photos[0]+'" alt="使用者提供的物件照片"></div><p class="photo-caption">'+esc(photoCaptions[0]||'使用者提供；拍攝日期與屋況請自行核對。')+'</p>','photo-page'));
     for(var i=1;i<photos.length;i+=4) photoPages.push(page('01 本案基本資料','物件照片','<div class="photos">'+photos.slice(i,i+4).map(function(u,j){return '<figure><img src="'+u+'" alt="使用者提供的物件照片"><figcaption>'+esc(photoCaptions[i+j]||'使用者提供')+'</figcaption></figure>';}).join('')+'</div>','photo-page'));
-    if(val('condition')){var lines=val('condition').split(/\r?\n/).flatMap(line=>line.match(/.{1,45}/gu)||['']);balanced(lines,10).forEach(function(part,i){photoPages.push(page('01 本案基本資料','屋況說明','<h2>屋況與現場說明'+(i?'｜續 '+(i+1):'')+'</h2><p class="sub">使用者提供，未經本工具查證；待確認事項請另向屋主或專業人員核實。</p><div class="condition-text">'+esc(part.join('\n'))+'</div>','condition-page'));});}
-    var chapters=[['01','本案基本資料','門牌、登記面積與開價',[subjectPage()].concat(photoPages)],['02','成交與出價建議','可比成交、出價區間與分布',advice.concat(maps)],['04','生活圈與環境','政府開放資料與直線距離',life.concat(window.ReportMap.sourcesPage(page))],[form.elements.rentEnabled.checked?'06':'05','完整成交總表','逐筆成交單價及可比條件',tables]];
+    if(val('condition')&&!inlineCondition()){var lines=val('condition').split(/\r?\n/).flatMap(line=>line.match(/.{1,45}/gu)||['']);balanced(lines,10).forEach(function(part,i){photoPages.push(page('01 本案基本資料','屋況說明','<h2>屋況與現場說明'+(i?'｜續 '+(i+1):'')+'</h2><p class="sub">使用者提供，未經本工具查證；待確認事項請另向屋主或專業人員核實。</p><div class="condition-text">'+esc(part.join('\n'))+'</div>','condition-page'));});}
+    var chapters=[['01','本案基本資料','門牌、登記面積與開價',[subjectPage()].concat(photoPages)],['02','成交與出價建議','可比成交、出價區間與分布',advice.concat(maps)],['04','生活圈與環境','政府開放資料與直線距離',life.concat(window.ReportMap.sourcesPage(page))],[form.elements.rentEnabled.checked?'06':'05','成交總表','最相近三十筆以內與比較條件',tables]];
     var rental=window.ReportRent.pages(page);if(rental.length)chapters.splice(chapters.length-1,0,['05','租金與收租試算','租約比較與毛投報情境',rental]);
     var listings=window.ReportListings.pages(page,val('listings'));if(listings.length)chapters.splice(2,0,['03','周邊在售物件','手動刊登資料，開價不是成交價',listings]);
     var start=3;chapters.forEach(function(c){c[4]=start;start+=1+c[3].length;});
@@ -136,7 +142,7 @@
     var sources=Array.from(new Set(cases.map(function(c){return c.source.built;}).filter(Boolean)));
     if (built && sources.indexOf(built)<0) sources.push(built);
     var source='資料來源：內政部實價登錄・政府資料開放授權條款第 1 版'+(sources.length ? '｜資料產製 '+sources.join('、') : '');
-    deck.innerHTML=pages.map(function(p,n){return '<div class="frame"><section class="page '+p.kind+'">'+p.html+'<div class="foot"><div><span>'+date+'｜'+(p.source ? esc(p.source) : p.kind==='cover-page' || p.kind==='toc-page' || p.kind==='chapter-page' || p.kind==='life-page' || p.kind==='geo-sources-page' ? '政府開放資料依頁面標示'  : source)+'</span>'+(p.kind==='advice-page' ? '<small>同用途、同型態；建坪差 ≤30%；屋齡差 ≤10 年；一樓、頂樓、地下分開。缺欄位不計入。</small>' : '')+'</div><b>'+String(n+1).padStart(2,'0')+'</b></div></section></div>';}).join('');
+    deck.innerHTML=pages.map(function(p,n){return '<div class="frame"><section class="page '+p.kind+'">'+p.html+'<div class="foot"><div><span>'+date+'｜'+(p.source ? esc(p.source) : p.kind==='cover-page' || p.kind==='toc-page' || p.kind==='chapter-page' || p.kind==='life-page' || p.kind==='geo-sources-page' ? '政府開放資料依頁面標示'  : source)+'</span>'+(p.kind==='advice-page' ? '<small>同用途、同型態；一樓、頂樓、地下分開。放寬條件見本頁說明；缺欄位不計入。</small>' : '')+'</div><b>'+String(n+1).padStart(2,'0')+'</b></div></section></div>';}).join('');
     compactTables();
     // Long user titles and wide price ranges must stay inside their fixed print slots.
     deck.querySelectorAll('.page h2,.range-value b,.agent-cover span').forEach(function(el){
@@ -191,7 +197,7 @@
     form.elements.high.setCustomValidity(val('low') && val('high') && Number(val('high'))<Number(val('low')) ? '上限不得低於下限。' : '');
     var stats=priceStats(), flagged=cases.filter(c=>c.t.specialFlags).length, unusual=cases.filter(c=>outlier(c,stats)).length;
     document.getElementById('price-reference').innerHTML=stats.count?['最低','中位','最高'].map(function(label,i){return '<div><span>'+label+'</span><strong>'+num([stats.low,stats.mid,stats.high][i],1)+'</strong><small>萬／坪</small></div>';}).join(''):'';
-    document.getElementById('sample-warning').textContent=(unusual?'離群 '+unusual+' 筆；':'')+(flagged?'特殊標籤 '+flagged+' 筆，請核對。':'');
+    document.getElementById('sample-warning').textContent=comparisonNotice()+' '+Array.from(new Set(candidates().flatMap(c=>window.OneAddress.warnings(c.t,subject())))).join('；')+' '+(unusual?'離群 '+unusual+' 筆；':'')+(flagged?'特殊標籤 '+flagged+' 筆，請核對。':'');
     document.getElementById('range-warning').textContent=wideRange()?'上下限差逾 20%，請核對。':'';
     document.getElementById('eligibility').textContent=available.length<3?'樣本 '+available.length+' 筆，不足 3 筆。':'可用樣本 '+available.length+' 筆';
   }
@@ -222,7 +228,7 @@
     refreshCases();
     window.ReportSearch.init(form.elements.address,function(){refreshCases(window.TransactionFilter.getCases());});
     if(saved.primary){form.elements.primary.value=String(saved.primary);loadTable();}
-    window.ReportEditor={subject:subject,candidates:candidates,refresh:function(){refreshCases(window.TransactionFilter.getCases());save();},draw:draw,save:save,offer:function(){var available=candidates(),prices=available.map(c=>Number(c.t.unitPriceManPerPing)).sort((a,b)=>a-b);if(prices.length<3){form.elements.low.value='';form.elements.high.value='';refreshControls();return false;}form.elements.low.value=prices[0].toFixed(1);form.elements.high.value=prices[prices.length-1].toFixed(1);var changedPrimary=form.elements.primary.value!==available[0].key;form.elements.primary.value=available[0].key;form.elements.confirm.checked=false;refreshControls();save();if(changedPrimary)loadTable();else draw();return true;},ready:async function(){var start=Date.now();while(tableMessage==='總表資料載入中…'||window.ReportRent.status()==='loading'||window.ReportMap.isLoading()){if(Date.now()-start>15000)break;await new Promise(r=>setTimeout(r,50));}},count:function(){return cases.length;}};
+    window.ReportEditor={subject:subject,comparison:currentComparison,setComparison:function(result){comparisonResult=result;comparisonSubject=JSON.stringify(subject());},candidates:candidates,refresh:function(){refreshCases(window.TransactionFilter.getCases());save();},draw:draw,save:save,offer:function(){var available=candidates(),prices=available.map(c=>Number(c.t.unitPriceManPerPing)).sort((a,b)=>a-b);if(prices.length<3){form.elements.low.value='';form.elements.high.value='';refreshControls();return false;}form.elements.low.value=prices[0].toFixed(1);form.elements.high.value=prices[prices.length-1].toFixed(1);var changedPrimary=form.elements.primary.value!==available[0].key;form.elements.primary.value=available[0].key;form.elements.confirm.checked=false;refreshControls();save();if(changedPrimary)loadTable();else draw();return true;},ready:async function(){var start=Date.now();while(tableMessage==='總表資料載入中…'||window.ReportRent.status()==='loading'||window.ReportMap.isLoading()){if(Date.now()-start>15000)break;await new Promise(r=>setTimeout(r,50));}},count:function(){return cases.length;}};
     form.addEventListener('input',function(e){
       if(e.target.id==='photos' || e.target.closest('#photo-details') || e.target.closest('#lookup') || e.target.closest('#geo-editor'))return;
       if(e.target.name!=='confirm')form.elements.confirm.checked=false;

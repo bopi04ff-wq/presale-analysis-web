@@ -1,0 +1,37 @@
+// Standalone fictional data: runs after a clean cloud rebuild, no private files.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const {chromium}=require('playwright');
+const root=path.resolve(process.env.TEST_APP_DIR||'app'),code='d_1234567890123456';
+const year=new Date().getFullYear(),old=new Date();old.setMonth(old.getMonth()-29);
+const date=Number([old.getFullYear(),String(old.getMonth()+1).padStart(2,'0'),String(old.getDate()).padStart(2,'0')].join(''));
+const buildings=Array.from({length:40},(_,i)=>({id:String(i),a:'合成路'+(i+1)+'號',ty:'辦公商業大樓',r:[[date,3,2200,50,44,'',0,year-49-1911,0,'','','辦公商業大樓','房地(土地+建物)',['115S3','a',String(i)],['合成路'+(i+1)+'號3樓','22000000','','145.45454','0','0','','','辦公商業大樓','三層',String(year-49-1911).padStart(3,'0')+'0101','房地(土地+建物)'],'十層','辦公用']]}));
+const index={meta:{built:new Date().toISOString().slice(0,10),date_min:date,date_max:date,excl:36863,flags:{}},counties:[{n:'臺北市',c:'a',d:[{n:'合成區',f:code}]}]};
+const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local').pathname;const data={'/data/r/index.json':index,['/data/r/'+code+'.json']:buildings,'/report-data/buildings/index.json':{districts:[]},'/report-data/addresses.json':[]};if(data[u])return res.end(JSON.stringify(data[u]));const f=path.resolve(root,'.'+u);if(!f.startsWith(root+path.sep))return res.writeHead(403).end();fs.readFile(f,(e,b)=>e?res.writeHead(404).end():res.writeHead(200,{'content-type':{'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css'}[path.extname(f)]||'application/octet-stream'}).end(b));});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch();try{for(const width of [375,1280]){
+ const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('https://**',r=>r.abort());
+ await page.goto('http://127.0.0.1:'+server.address().port+'/report.html');
+ await page.evaluate(()=>{const f=document.querySelector('#form');for(const [k,v] of Object.entries({address:'臺北市合成區合成路99號3樓',purpose:'辦公商業',type:'辦公商業大樓',area:'30',parkArea:'0',age:'30',floor:'3',floors:'10'})){f.elements[k].value=v;f.elements[k].dispatchEvent(new Event('input',{bubbles:true}));}});
+ await page.locator('#one-address-generate').click();await page.waitForFunction(()=>!document.querySelector('#one-address-generate').disabled&&document.body.dataset.reportStep==='4');
+ assert.equal(await page.locator('.advice-page .comp').count(),3);assert.equal(await page.locator('.table-page tbody tr').count(),30);assert.match(await page.locator('.table-page').first().innerText(),/共 40 筆，列出最相近 30 筆/);
+ assert.match(await page.locator('.advice-page').innerText(),/已放寬[\s\S]*可信度較低/);assert.match(await page.locator('.advice-page').innerText(),/坪數差超過 20%/);assert.match(await page.locator('.advice-page').innerText(),/成交超過 2 年/);
+ assert.equal(await page.evaluate(()=>ReportEditor.comparison().profile.months),30);assert(await page.locator('#comparable-audit tbody tr').count()>30);
+ await page.emulateMedia({media:'print'});const overflow=await page.locator('.advice-page').evaluate(p=>{const bottom=p.querySelector('.foot').getBoundingClientRect().top;return [...p.querySelectorAll('.note,.comp-detail,.comp-warning')].filter(e=>e.getBoundingClientRect().bottom>bottom||e.scrollWidth>e.clientWidth+2).map(e=>e.className);});assert.deepEqual(overflow,[]);
+ await page.emulateMedia({media:'screen'});await page.locator('[data-step="3"]').click();await page.locator('[name=low]').fill('49');await page.locator('[name=high]').fill('51');await page.reload();await page.waitForFunction(()=>ReportEditor.comparison()?.profile.months===30&&ReportEditor.candidates().length===3);
+ assert.equal(await page.locator('[name=low]').inputValue(),'49','custom relaxed range survives reload');assert.equal(await page.locator('[name=high]').inputValue(),'51');await page.locator('[data-step="3"]').click();await page.locator('[name=confirm]').check();await page.locator('[data-step="1"]').click();await page.locator('#subject-extra').evaluate(e=>e.open=true);await page.locator('[name=purpose]').selectOption('住家');
+ await page.waitForFunction(()=>document.querySelector('[name=low]').value==='');assert.equal(await page.locator('[name=confirm]').isChecked(),false);assert.equal(await page.locator('.advice-page .comp').count(),0);assert.match(await page.locator('.advice-page').textContent(),/同用途後僅 0 筆/);
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);await page.close();console.log('PASS comparable2 browser '+width+': relaxed range, warnings, top30, audit, reload and purpose invalidation');
+}
+ // Expired manual picks must stay excluded after subject edits and without auto state.
+ buildings.forEach(b=>b.r.forEach(r=>r[0]=20230101));
+ const manual=await browser.newPage();await manual.route('https://**',r=>r.abort());await manual.goto('http://127.0.0.1:'+server.address().port+'/report.html');
+ await manual.evaluate(()=>{const f=document.querySelector('#form');for(const [k,v] of Object.entries({address:'臺北市合成區合成路99號3樓',purpose:'辦公商業',type:'辦公商業大樓',area:'44',parkArea:'0',age:'49',floor:'3',floors:'10'})){f.elements[k].value=v;f.elements[k].dispatchEvent(new Event('input',{bubbles:true}));}});
+ await manual.locator('#one-address-generate').click();await manual.waitForFunction(()=>!document.querySelector('#one-address-generate').disabled&&document.body.dataset.reportStep==='4');
+ await manual.locator('[data-step="2"]').click();await manual.locator('[data-layer-tab="2"]').click();for(let i=0;i<3;i++)await manual.locator('[data-layer="2"] [data-case-toggle]').nth(i).click();
+ await manual.locator('[data-step="1"]').click();await manual.locator('[name=area]').fill('44.1');assert.equal(await manual.locator('[name=low]').inputValue(),'');assert.equal(await manual.locator('.advice-page .comp').count(),0);
+ await manual.evaluate(()=>localStorage.removeItem('ps_one_address_v1'));await manual.reload();assert.equal(await manual.locator('[name=low]').inputValue(),'');assert.equal(await manual.locator('.advice-page .comp').count(),0);await manual.close();
+ console.log('PASS expired manual picks excluded after subject edits and without automatic state');
+ const empty=await browser.newPage();await empty.route('https://**',r=>r.abort());await empty.goto('http://127.0.0.1:'+server.address().port+'/report.html');
+ await empty.evaluate(()=>{const f=document.querySelector('#form');for(const [k,v] of Object.entries({address:'臺北市合成區合成路99號3樓',purpose:'住家',type:'公寓',area:'30',parkArea:'0',age:'30',floor:'3',floors:'10'})){f.elements[k].value=v;f.elements[k].dispatchEvent(new Event('input',{bubbles:true}));}});
+ await empty.locator('#one-address-generate').click();await empty.waitForFunction(()=>!document.querySelector('#one-address-generate').disabled&&document.body.dataset.reportStep==='4');
+ assert.equal(await empty.locator('.table-page').count(),1);assert.match(await empty.locator('.table-page').innerText(),/本次沒有可列的成交資料/);assert.match(await empty.locator('.table-page').innerText(),/只列出有資料的成交/);await empty.close();console.log('PASS empty table explains missing data without a blank page');
+}finally{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1;});

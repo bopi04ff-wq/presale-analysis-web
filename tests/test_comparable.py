@@ -1,6 +1,9 @@
 import sqlite3
 import unittest
-from test_transaction_dates import record, populate
+if __package__:
+    from .test_transaction_dates import record, populate
+else:
+    from test_transaction_dates import record, populate
 from resale_common import load_resale
 
 
