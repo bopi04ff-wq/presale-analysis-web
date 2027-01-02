@@ -15,7 +15,9 @@
   }
   async function imageData(img){
     if(!img.complete)await img.decode();if(!img.naturalWidth)throw Error('照片尚未載入，請重新選取照片。');
-    var c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext('2d').drawImage(img,0,0);return c.toDataURL('image/png');
+    var c=document.createElement('canvas'),ctx=c.getContext('2d');
+    if(img.classList.contains('agent-portrait')){c.width=c.height=512;ctx.beginPath();ctx.arc(256,256,256,0,Math.PI*2);ctx.clip();var side=Math.min(img.naturalWidth,img.naturalHeight);ctx.drawImage(img,(img.naturalWidth-side)/2,(img.naturalHeight-side)/2,side,side,0,0,512,512);}
+    else{c.width=img.naturalWidth;c.height=img.naturalHeight;ctx.drawImage(img,0,0);}return c.toDataURL('image/png');
   }
   async function mapData(el){
     var c=document.createElement('canvas'),r=el.getBoundingClientRect();c.width=Math.round(r.width);c.height=Math.round(r.height);var ctx=c.getContext('2d');ctx.fillStyle='#e8ede6';ctx.fillRect(0,0,c.width,c.height);
@@ -46,7 +48,7 @@
           if(isMap)slide.addImage({data:await mapData(el),...box,altText:'本頁地圖，位置與底圖來源依頁面標示'});
           if(el.tagName==='IMG'){
             if(el.classList.contains('map-tile'))return;
-            var data=await imageData(el),ratio=Math.min(box.w/el.naturalWidth,box.h/el.naturalHeight),w=el.naturalWidth*ratio,h=el.naturalHeight*ratio;slide.addImage({data:data,x:box.x+(box.w-w)/2,y:box.y+(box.h-h)/2,w:w,h:h,altText:el.alt||'使用者圖片'});return;
+            var data=await imageData(el),ratio=Math.min(box.w/el.naturalWidth,box.h/el.naturalHeight),w=el.classList.contains('agent-portrait')?box.w:el.naturalWidth*ratio,h=el.classList.contains('agent-portrait')?box.h:el.naturalHeight*ratio;slide.addImage({data:data,x:box.x+(box.w-w)/2,y:box.y+(box.h-h)/2,w:w,h:h,altText:el.alt||'使用者圖片'});return;
           }
           for(var child of el.childNodes){
             if(child.nodeType===1)await walk(child);

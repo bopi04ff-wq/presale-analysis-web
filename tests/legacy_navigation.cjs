@@ -9,6 +9,8 @@ function wrapPage(page){
   async function reveal(locator){
     if(await page.evaluate(()=>matchMedia('print').matches))return;
     if(!await locator.count())return;
+    const myPanel=await locator.first().evaluate(e=>e.closest('[data-my-panel]')?.dataset.myPanel);
+    if(myPanel&& !await locator.first().isVisible())await originalLocator('.my-tabs a[href="#'+myPanel+'"]').click();
     const info=await locator.first().evaluate(e=>({step:e.closest('[data-report-panel]')?.dataset.reportPanel,preview:!!e.closest('#deck,.preview-tools'),summaries:[]}));
     const target=info.step||(info.preview?'4':null);
     if(target&&await originalLocator('[data-step="'+target+'"]').count()){

@@ -371,7 +371,8 @@ async function run() {
       await fp.locator('.subject-form button[type=submit]').click();
       await fp.locator('[data-save-filter]').click();
       await fp.goto(base + '#favorites');
-      assert((await fp.locator('h1').innerText()).includes('收藏與備份'));
+      assert.equal(await fp.locator('h1').innerText(),'我的');
+      assert.deepEqual(await fp.locator('.my-tabs a').allTextContents(),['名片','收藏','備份']);
       assert((await fp.locator('body').innerText()).includes('建案收藏（1）'));
       assert((await fp.locator('body').innerText()).includes('門牌收藏（1）'));
       assert((await fp.locator('body').innerText()).includes('篩選收藏（2）'));
@@ -414,6 +415,7 @@ async function run() {
       await rp.goto(base + '#favorites');
       await Promise.all([rp.waitForEvent('load'), rp.locator('#backup-file').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:backupBytes})]);
       await rp.waitForFunction(() => document.querySelector('#backup-status')?.textContent.includes('匯入完成'));
+      await rp.locator('.my-tabs a[href="#favorites"]').click();
       assert((await rp.locator('body').innerText()).includes('建案收藏（1）'));
       assert((await rp.locator('body').innerText()).includes('門牌收藏（1）'));
       assert((await rp.locator('body').innerText()).includes('案例與註記（2）'));
@@ -425,6 +427,7 @@ async function run() {
       await rp.goto(base + '#favorites');
       await Promise.all([rp.waitForEvent('load'), rp.locator('#backup-file').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:backupBytes})]);
       await rp.waitForFunction(() => document.querySelector('#backup-status')?.textContent.includes('匯入完成'));
+      await rp.locator('.my-tabs a[href="#favorites"]').click();
       assert((await rp.locator('body').innerText()).includes('本機新註記'));
       assert((await rp.locator('body').innerText()).includes('案例與註記（2）'));
       await rp.locator('[data-filter-open="1"]').click();

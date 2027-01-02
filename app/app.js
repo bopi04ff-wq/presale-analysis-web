@@ -417,7 +417,8 @@
   function route() {
     var h = location.hash.replace(/^#/, ''); window.scrollTo(0, 0); closeSheet();
     if (!S.idx) return;
-    if (h === 'favorites') { window.Favorites.draw(); return; }
+    if (h === 'my') { window.AgentCard.draw(); return; }
+    if (h === 'favorites' || h === 'backup') { window.Favorites.draw(); return; }
     if (h === 'guide') { renderGuide(); return; }
     if (h === 'r' || h.indexOf('r-') === 0) { document.getElementById('tray').hidden = true; document.getElementById('dataTimes').hidden = true; window.PSR.route(h); return; }
     document.getElementById('resaleNotice').hidden = true;

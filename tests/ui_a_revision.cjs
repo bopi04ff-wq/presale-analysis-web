@@ -1,10 +1,11 @@
-// Regression for the mobile review: use local public data, keep screenshots outside the repo.
+// Regression for the mobile review; also runs on the isolated synthetic site.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../app'),out=path.join(os.tmpdir(),'presale-ui-a');
 const read=p=>JSON.parse(fs.readFileSync(path.join(root,p))),idx=read('data/r/index.json');
-const county=idx.counties.find(c=>c.n==='臺北市'),district=county.d.find(d=>d.n==='中山區');
-const building=read('data/r/'+district.f+'.json').find(b=>b.a.includes('市民大道三段')&&b.r.length>=3);
+const county=idx.counties.find(c=>c.n==='臺北市'),district=county.d.find(d=>d.n==='中山區')||county.d[0];
+const buildings=read('data/r/'+district.f+'.json'),building=buildings.find(b=>b.a.includes('市民大道三段')&&b.r.length>=3)||buildings.find(b=>b.r.length>=3);
+const road=building.a.match(/^.*?(?:大道|路|街)(?:[一二三四五六七八九十\d]+段)?/)[0];
 const query=county.n+district.n+building.a,metrics=[];
 const server=http.createServer((req,res)=>{let p=path.resolve(root,'.'+new URL(req.url,'http://local').pathname);if(p===root)p=path.join(root,'index.html');if(!p.startsWith(root+path.sep))return res.writeHead(403).end();fs.readFile(p,(e,b)=>e?res.writeHead(404).end():res.writeHead(200,{'Content-Type':{'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.json':'application/json'}[path.extname(p)]||'application/octet-stream'}).end(b));});
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch();try{for(const width of [375,1280]){
@@ -18,7 +19,7 @@ metrics.push({width,firstCardTop:rect.y,firstCardBottom:rect.y+rect.height,fixed
 assert(rect.y>=0&&rect.y+rect.height<=bar.y,'first complete transaction card must be above fixed bar');
 assert.equal(await page.locator('#lookup-button').isVisible(),false,'successful automatic lookup needs no query button');
 assert.equal(await card.locator('.lookup-meta').evaluate(e=>e.getBoundingClientRect().height<32),true,'date, area and age fit one line');
-assert(!/臺北市|中山區|市民大道/.test(await card.locator('strong').first().innerText()),'card repeats only house and floor');
+const cardHeading=await card.locator('strong').first().innerText();assert(![county.n,district.n,road].some(s=>cardHeading.includes(s)),'card repeats only house and floor');
 const price=await card.locator('.lookup-total').boundingBox(),unit=await card.locator('.lookup-unit').boundingBox();assert(unit.x>price.x&&Math.abs(unit.y-price.y)<30,'unit price to the right of total');
 assert.equal(await page.locator('#lookup-results').evaluate(e=>getComputedStyle(e).overflowY),'visible');
 await page.screenshot({path:path.join(out,`${width}-revision-step2.png`)});
@@ -35,7 +36,7 @@ const tiles=await page.locator('.tiles').boundingBox();assert(tiles.y+tiles.heig
 await page.screenshot({path:path.join(out,`${width}-revision-result.png`)});
 await page.goto(base);await page.locator('[data-recent]').waitFor();assert.equal(await page.locator('[data-recent]').count(),1);
 await page.locator('[data-recent]').click();await page.waitForURL('**/#r-'+district.f+'-'+building.id);
-await page.goto(base);await page.locator('#home-query').fill(county.n+district.n+'市民大道三段');await page.locator('#home-search button').click();
+await page.goto(base);await page.locator('#home-query').fill(county.n+district.n+road);await page.locator('#home-search button').click();
 await page.locator('#rsearchresults .dcard').first().waitFor();
 const result=await page.locator('#rsearchresults .dcard').first().boundingBox();assert(result.y<742,'multiple-match results begin in first screen');
 await page.screenshot({path:path.join(out,`${width}-revision-search.png`)});

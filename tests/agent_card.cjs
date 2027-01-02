@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const store=new Map(),window={dispatchEvent(){}};
+vm.runInNewContext(fs.readFileSync('app/agent-card.js','utf8'),{window,localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},Event});
+const a=window.AgentCard,card={name:' 合成業務 ',company:'合成經紀有限公司',shop:'合成加盟店',mobile:'0900-000-000',title:'專員',license:'合成證號',line:'synthetic',photo:'',qr:''};
+assert.equal(a.complete(a.read()),false);
+assert.equal(a.normalize(card).name,'合成業務');
+assert.equal(a.complete({...card,company:'  '}),false);
+assert.throws(()=>a.normalize({...card,name:'字'.repeat(31)}));
+assert.throws(()=>a.normalize({...card,qr:'https://example.com/qr.png'}));
+assert.throws(()=>a.normalize({...card,photo:'data:image/svg+xml;base64,PHN2Zz4='}));
+a.save(card);assert.equal(a.read().name,'合成業務');assert(a.complete(a.read()));
+assert.equal(a.cover(a.read()),'合成業務｜合成加盟店｜0900-000-000');
+assert.equal(a.cover({...card,shop:''}),'合成業務｜合成經紀有限公司｜0900-000-000');
+a.clear();assert.equal(a.read(),null);
+store.set(a.key,'{bad');assert.equal(a.read(),null);assert(a.error());
+console.log('PASS card normalization, required fields, local storage, image URLs and cover');

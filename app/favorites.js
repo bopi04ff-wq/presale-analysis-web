@@ -73,7 +73,8 @@
     return '';
   }
   function downloadBackup() {
-    var backup={backupVersion:'1.0.0',exportedAt:new Date().toISOString(),favorites:data,cases:window.TransactionFilter.getCases()};
+    var card=window.AgentCard.read();if(window.AgentCard.error()){document.getElementById('backup-status').textContent=window.AgentCard.error();return;}
+    var backup={backupVersion:'1.0.0',exportedAt:new Date().toISOString(),favorites:data,cases:window.TransactionFilter.getCases(),agentCard:card};
     var blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json;charset=utf-8'}); if (blob.size>100*1024*1024) { document.getElementById('backup-status').textContent='備份超過 100 MB 匯入上限，請先整理收藏。'; return; }
     var url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url;a.download='實價行情簿-本機備份.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},30000);
   }
@@ -81,26 +82,31 @@
     if (!file || file.size>100*1024*1024) throw Error('請選擇 100 MB 以內的備份檔。');
     var backup; try { backup=JSON.parse(await file.text()); } catch (e) { throw Error('檔案不是有效 JSON。'); }
     if (!backup || backup.backupVersion!=='1.0.0') throw Error('備份版本不支援。');
-    var incoming=validateFavorites(backup.favorites), newCases=validateCases(backup.cases), merged=validateFavorites(data), existing=validateCases(window.TransactionFilter.getCases());
+    var incoming=validateFavorites(backup.favorites), newCases=validateCases(backup.cases);
+    var incomingCard=backup.agentCard===undefined?null:await window.AgentCard.prepare(backup.agentCard);
+    // Decode images first, then reread storage: another tab may have saved while decoding.
+    var oldFav=localStorage.getItem(KEY),oldCases=localStorage.getItem(CASES),oldCard=localStorage.getItem(window.AgentCard.key);
+    var merged=validateFavorites(oldFav===null?empty():JSON.parse(oldFav)),existing=validateCases(oldCases===null?{}:JSON.parse(oldCases));
+    var keepCard=false;try{keepCard=oldCard!==null&&window.AgentCard.normalize(JSON.parse(oldCard))!==null;}catch(e){}
     incoming.projects.forEach(function (x) { if (!merged.projects.some(function (v) { return v.id===x.id; })) merged.projects.push(x); });
     incoming.buildings.forEach(function (x) { if (!merged.buildings.some(function (v) { return v.districtCode===x.districtCode && v.id===x.id; })) merged.buildings.push(x); });
     incoming.filters.forEach(function (x) { if (!merged.filters.some(function (v) { return filterKey(v)===filterKey(x); })) merged.filters.push(x); });
     Object.keys(newCases).forEach(function (key) { if (!Object.prototype.hasOwnProperty.call(existing,key)) existing[key]=newCases[key]; });
-    var oldFav=localStorage.getItem(KEY), oldCases=localStorage.getItem(CASES);
-    try { localStorage.setItem(KEY,JSON.stringify(merged)); localStorage.setItem(CASES,JSON.stringify(existing)); }
-    catch (e) { try { if (oldFav===null) localStorage.removeItem(KEY); else localStorage.setItem(KEY,oldFav); if (oldCases===null) localStorage.removeItem(CASES); else localStorage.setItem(CASES,oldCases); } catch (ignored) {} throw Error('瀏覽器儲存空間不足或無法使用；未完成匯入。'); }
+    try { localStorage.setItem(KEY,JSON.stringify(merged)); localStorage.setItem(CASES,JSON.stringify(existing)); if(!keepCard&&incomingCard)localStorage.setItem(window.AgentCard.key,JSON.stringify(incomingCard)); }
+    catch (e) { try { if (oldFav===null) localStorage.removeItem(KEY); else localStorage.setItem(KEY,oldFav); if (oldCases===null) localStorage.removeItem(CASES); else localStorage.setItem(CASES,oldCases); if(oldCard===null)localStorage.removeItem(window.AgentCard.key);else localStorage.setItem(window.AgentCard.key,oldCard); } catch (ignored) {} throw Error('瀏覽器儲存空間不足或無法使用；未完成匯入。'); }
     try { sessionStorage.setItem('ps_backup_notice','備份匯入完成；同一筆已有資料時保留目前版本。'); } catch (e) {}
     location.reload();
   }
   function draw() {
     var app=window.PS.$app,cases=window.TransactionFilter.getCases(),caseKeys=Object.keys(cases);
     document.getElementById('tray').hidden=true; document.getElementById('dataTimes').hidden=true; document.getElementById('resaleNotice').hidden=true;
-    var h='<a class="back" href="#">← 回首頁</a><h1>收藏與備份</h1><p class="lede">資料只存此瀏覽器，清除瀏覽器資料可能遺失；可自行下載備份。匯入時同一筆保留目前版本；備份不含本案開價。</p><div class="row"><button type="button" id="backup-download">下載備份</button><div class="backup-import"><button type="button" id="backup-import">匯入備份</button><input id="backup-file" type="file" accept="application/json,.json" aria-label="匯入備份" hidden></div></div><p class="note" id="backup-status" role="status"></p>';
+    var backupMode=location.hash==='#backup';
+    var h='<h1>我的</h1>'+window.AgentCard.tabs(backupMode?'backup':'favorites')+'<p class="lede">資料只存此瀏覽器；備份含名片與圖片，不含本案開價。同筆保留目前版本。請妥善保管備份。</p><section data-my-panel="backup"'+(backupMode?'':' hidden')+'><div class="row"><button type="button" id="backup-download">下載備份</button><div class="backup-import"><button type="button" id="backup-import">匯入備份</button><input id="backup-file" type="file" accept="application/json,.json" aria-label="匯入備份" hidden></div></div></section><p class="note" id="backup-status" role="status"></p><section data-my-panel="favorites"'+(backupMode?' hidden':'')+'>';
     h+='<h2>建案收藏（'+data.projects.length+'）</h2><div class="saved-list">'+(data.projects.map(function(x,i){return '<div><a href="#p-'+x.id+'">'+esc(x.county+x.district+' '+x.name)+'</a> '+window.DataQuality.tag(window.DataQuality.hasMissing(x.county,x.district,x.name))+' <button data-project-remove="'+i+'">移除收藏</button></div>';}).join('') || '<p class="note">尚未收藏建案。</p>')+'</div>';
     h+='<h2>門牌收藏（'+data.buildings.length+'）</h2><div class="saved-list">'+(data.buildings.map(function(x,i){return '<div><a href="#r-'+x.districtCode+'-'+x.id+'">'+esc(x.county+x.district+' '+x.name)+'</a> '+window.DataQuality.tag(window.DataQuality.hasMissing(x.county,x.district,x.name))+' <button data-building-remove="'+i+'">移除收藏</button></div>';}).join('') || '<p class="note">尚未收藏門牌。</p>')+'</div>';
     h+='<h2>篩選收藏（'+data.filters.length+'）</h2><div class="saved-list">'+(data.filters.map(function(x,i){return '<div><button data-filter-open="'+i+'">套用篩選</button> '+esc(x.name)+' '+window.DataQuality.tag(window.DataQuality.hasMissing(x.name))+' <span class="small muted">'+esc(JSON.stringify(x.filters))+'</span> <button data-filter-remove="'+i+'">移除</button></div>';}).join('') || '<p class="note">尚未收藏篩選條件。</p>')+'</div>';
     h+='<h2>案例與註記（'+caseKeys.length+'）</h2><div class="saved-list">'+(caseKeys.map(function(key,i){var item=cases[key], snap=item.snapshot, t=snap && snap.transaction, path=pathForCase(item), label=t ? (t.date+' '+(t.address || '地址未提供')) : '舊版註記：快照未補齊';return '<div><strong>'+esc(label)+'</strong> '+window.DataQuality.tag(window.DataQuality.snapshotHasMissing(snap))+' '+(item.favorite ? '<span class="tag">已收藏</span> ' : '')+'<span>'+esc(item.status==='included'?'納入':item.status==='excluded'?'排除':'待確認')+'</span>'+(item.reason ? '<p class="note">原因：'+esc(item.reason)+'</p>' : '')+(t ? '<p class="note">總價：'+esc(t.totalPriceNtd || '未提供')+' 元；資料為選取時快照。</p>' : '')+(path ? '<a href="'+path+'">前往原位置</a> ' : '')+(item.favorite ? '<button data-case-unfavorite="'+i+'">取消收藏</button> ' : '')+'<button data-case-remove="'+i+'">移除註記及快照</button></div>';}).join('') || '<p class="note">尚無收藏案例或註記。</p>')+'</div>';
-    app.innerHTML=h;
+    app.innerHTML=h+'</section>';
     var status=document.getElementById('backup-status'); try { status.textContent=sessionStorage.getItem('ps_backup_notice') || (storageError ? '瀏覽器儲存不可用，收藏可能無法保留。' : ''); sessionStorage.removeItem('ps_backup_notice'); } catch(e) {}
     document.getElementById('backup-download').onclick=downloadBackup;
     document.getElementById('backup-import').onclick=function(){document.getElementById('backup-file').click();};

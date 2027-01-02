@@ -138,19 +138,23 @@
     var rental=window.ReportRent.pages(page);if(rental.length)chapters.splice(chapters.length-1,0,['05','租金與收租試算','租約比較與毛投報情境',rental]);
     var listings=window.ReportListings.pages(page,val('listings'));if(listings.length)chapters.splice(2,0,['03','周邊在售物件','手動刊登資料，開價不是成交價',listings]);
     var start=3;chapters.forEach(function(c){c[4]=start;start+=1+c[3].length;});
-    var pages=[page('','','<div class="cover"><i></i><b>'+esc(val('title') || '案名未填')+'</b></div>','cover-page'),page('','','<h2>簡報目錄</h2><div class="toc">'+chapters.map(function(c){return '<div><em>'+c[0]+'</em><span><b>'+c[1]+'</b><small>'+c[2]+'</small></span><strong>'+String(c[4]).padStart(2,'0')+'</strong></div>';}).join('')+'</div><p class="toc-note">依本次已填資料編排；租金章為選填，成交總表依序編號。</p>','toc-page')];
+    var card=window.AgentCard.read();if(!window.AgentCard.complete(card))card=null;
+    var pages=[page('','','<div class="cover"><i></i><b>'+esc(val('title') || '案名未填')+'</b></div>'+(card?'<div class="agent-cover"><i></i><span>'+esc(window.AgentCard.cover(card))+'</span></div>':''),'cover-page'),page('','','<h2>簡報目錄</h2><div class="toc">'+chapters.map(function(c){return '<div><em>'+c[0]+'</em><span><b>'+c[1]+'</b><small>'+c[2]+'</small></span><strong>'+String(c[4]).padStart(2,'0')+'</strong></div>';}).join('')+'</div><p class="toc-note">依本次已填資料編排；租金章為選填，成交總表依序編號。</p>','toc-page')];
     chapters.forEach(function(c){pages.push(divider(c[0],c[1],c[2]));pages=pages.concat(c[3]);});
+    if(card)pages.push(page('','','<h2>聯絡我</h2><div class="agent-contact"><div class="agent-identity">'+(card.photo?'<img class="agent-portrait" src="'+card.photo+'" alt="名片照片">':'')+'<div class="agent-details"><h3>'+esc(card.name)+'</h3>'+(card.title?'<p>'+esc(card.title)+'</p>':'')+'<p class="agent-company">'+esc(card.company)+'</p>'+(card.shop?'<p>'+esc(card.shop)+'</p>':'')+'<p class="agent-mobile">'+esc(card.mobile)+'</p>'+(card.license?'<p>營業員證號：'+esc(card.license)+'</p>':'')+(card.line?'<p>LINE ID：'+esc(card.line)+'</p>':'')+'</div></div>'+(card.qr?'<div class="agent-qr"><img src="'+card.qr+'" alt="LINE QR"><p>LINE</p></div>':'')+'</div>','agent-contact-page'));
+    pages[pages.length-1].html+='<div class="agent-brand">以實價行情簿製作</div>';
     var date=new Date().toLocaleDateString('sv-SE').replace(/-/g,'/');
     var sources=Array.from(new Set(cases.map(function(c){return c.source.built;}).filter(Boolean)));
     if (built && sources.indexOf(built)<0) sources.push(built);
     var source='資料來源：內政部實價登錄・政府資料開放授權條款第 1 版'+(sources.length ? '｜資料產製 '+sources.join('、') : '');
-    deck.innerHTML=pages.map(function(p,n){return '<div class="frame"><section class="page '+p.kind+'">'+p.html+'<div class="foot"><div><span>'+date+'｜'+(p.source ? esc(p.source) : p.kind==='cover-page' || p.kind==='toc-page' || p.kind==='chapter-page' || p.kind==='life-page' || p.kind==='geo-sources-page' ? '實價行情簿｜政府開放資料依頁面標示'  : source)+'</span>'+(p.kind==='advice-page' ? '<small>同街依路街名；坪數差 ≤20%；屋齡差 ≤5 年（依完工年份約算）。特殊交易與無單價不計入出價樣本。</small>' : '')+'</div><b>'+String(n+1).padStart(2,'0')+'</b></div></section></div>';}).join('');
+    deck.innerHTML=pages.map(function(p,n){return '<div class="frame"><section class="page '+p.kind+'">'+p.html+'<div class="foot"><div><span>'+date+'｜'+(p.source ? esc(p.source) : p.kind==='cover-page' || p.kind==='toc-page' || p.kind==='chapter-page' || p.kind==='life-page' || p.kind==='geo-sources-page' ? '政府開放資料依頁面標示'  : source)+'</span>'+(p.kind==='advice-page' ? '<small>同街依路街名；坪數差 ≤20%；屋齡差 ≤5 年（依完工年份約算）。特殊交易與無單價不計入出價樣本。</small>' : '')+'</div><b>'+String(n+1).padStart(2,'0')+'</b></div></section></div>';}).join('');
     compactTables();
     // Long user titles and wide price ranges must stay inside their fixed print slots.
-    deck.querySelectorAll('.page h2,.range-value b').forEach(function(el){
+    deck.querySelectorAll('.page h2,.range-value b,.agent-cover span').forEach(function(el){
       var size=parseFloat(getComputedStyle(el).fontSize);
-      while(el.scrollWidth>el.clientWidth+1 && size>24){size--;el.style.fontSize=size+'px';}
+      while(el.scrollWidth>el.clientWidth+1 && size>(el.closest('.agent-cover')?10:24)){size--;el.style.fontSize=size+'px';}
     });
+    deck.querySelectorAll('.agent-details').forEach(function(el){var size=23;while(el.scrollHeight>540&&size>16){size--;el.style.setProperty('--card-size',size+'px');}});
     window.ReportMap.hydrate(deck);
     scale();
   }
@@ -253,6 +257,7 @@
       if(exporting || !(window.ReportFlow?window.ReportFlow.validate():form.reportValidity()))return;
       exporting=true;form.inert=true;document.getElementById('print').disabled=true;document.getElementById('pptx').disabled=true;document.getElementById('reload').disabled=true;
       try{
+        await window.AgentCard.beforeDownload();draw();
         status.textContent='正在準備完整報告，等待資料與照片…';
         var start=Date.now();
         while(photoLoading || tableMessage==='總表資料載入中…' || window.ReportRent.status()==='loading' || window.ReportMap.isLoading()){
@@ -261,6 +266,7 @@
         }
         await window.ReportMap.readyToPrint();await document.fonts.ready;
         if(!(window.ReportFlow?window.ReportFlow.validate():form.reportValidity()))return;
+        await Promise.all(Array.from(deck.querySelectorAll('.agent-contact img')).map(img=>img.decode()));
         if(kind==='pdf'){status.textContent='';window.print();}
         else{status.textContent='正在本機產生可編輯 PowerPoint…';var pptx=await window.ReportPptx.build(deck);await pptx.writeFile({fileName:'行情分析書.pptx',compression:true});status.textContent='PowerPoint 已產生，請查看瀏覽器下載。';}
       }catch(e){status.textContent='輸出未完成：'+e.message;}finally{exporting=false;form.inert=false;document.getElementById('print').disabled=false;document.getElementById('pptx').disabled=false;document.getElementById('reload').disabled=false;}
@@ -269,6 +275,8 @@
     document.getElementById('pptx').onclick=function(){return output('pptx');};
     window.addEventListener('storage',function(e){if(e.key==='ps_case_notes_v1' || e.key===null){window.TransactionFilter.reloadCases();refreshCases();}});
     window.addEventListener('resize',scale);
+    window.addEventListener('agentcardchange',draw);
+    window.addEventListener('storage',function(e){if(e.key===window.AgentCard.key||e.key===null)draw();});
   }
   init();
 })();
