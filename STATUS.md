@@ -1,7 +1,8 @@
-# 現況（2027-01-02，comparable）
+# 現況（2027-01-02，listings）
 
-- 分支 `comparable`，承接 `agent-card`；未提交、未推送、未部署、未花錢。
+- 分支 `listings`（獨立 worktree）；保留前人未提交修改。未提交、未推送、未部署、未花錢。
 - 保留預售／中古查詢、比較、收藏備份、名片及 PDF／PPTX 報告。
+- 附近在售完成：多格式解析、用途／型態分類、跨來源合併與拆戶、車位拆價、本機 JSON 匯入匯出、報告／PDF／PPTX 單頁。
 - 明細：[同用途比對驗收](docs/COMPARABLE_VERIFICATION.md)；歷程：`WORKLOG.md`。
 
 ## 已完成
@@ -16,6 +17,9 @@
 - 私有明細／PDF／截圖在 `%TEMP%/presale-comparable/四址驗收明細.md`。
 
 ## 限制與下一步
+- PASS：`npm run test:full`；合成條列／房仲整頁／多物件、價格與建坪辨識、Markdown 分隔列；375／1280、PDF／PPTX 及無外部請求。
+- 開工 pull 因共享 Git 管理區 FETCH_HEAD 權限拒絕未能同步，未繞過。
+- 未驗：公開部署、真機、非 Chromium、原生 PowerPoint、系統列印視窗。
 - `app/data/r` 唯讀；新資料與完整預覽在 `%TEMP%/presale-comparable/preview/app`，原目錄仍是舊產出。
 - 廠辦型態衝突、部分辦公用途無法自動確認；保留待使用者確認，不湊資料。
 - pull／rules-sync.lock 唯讀限制未繞過；另一工作者的 LISTING_PLAN 未改。
