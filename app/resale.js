@@ -22,7 +22,12 @@
     buildings.forEach(function (b) { if (b) b.r.forEach(function (r) { if (r[0] > latest) latest = r[0]; }); });
     return latest || null;
   }
-  function normalize(s) { return String(s || '').normalize('NFKC').replace(/台/g, '臺').replace(/\s+/g, '').toLowerCase(); }
+  function normalize(s) { return String(s || '').normalize('NFKC').replace(/台/g, '臺').replace(/巿/g, '市').replace(/\s+/g, '').toLowerCase(); }
+  function searchAddress(place, address) {
+    var county=normalize(place.c.n),district=normalize(place.d.n),local=normalize(address),previous;
+    do { previous=local;if(local.indexOf(county)===0)local=local.slice(county.length);if(local.indexOf(district)===0)local=local.slice(district.length); } while(local!==previous);
+    return county+district+local;
+  }
   function ageOf(by) { var year = Number(by) + 1911, now = new Date().getFullYear(); return by && year >= 1800 && year <= now ? now - year : null; }
   function ageMatches(by, range) {
     var age = ageOf(by);
@@ -73,7 +78,7 @@
           var end = Math.min(start + 1500, rows.length);
           for (var j = start; j < end; j++) {
             var b = rows[j], place = findDist(b[0]);
-            if (place && ageMatches(b[4], R.searchAge) && normalize(place.c.n + place.d.n + b[2]).indexOf(q) !== -1) { if (total < R.searchShown) found.push({ b:b, place:place }); total++; }
+            if (place && ageMatches(b[4], R.searchAge) && searchAddress(place,b[2]).indexOf(q) !== -1) { if (total < R.searchShown) found.push({ b:b, place:place }); total++; }
           }
           await new Promise(function (resolve) { setTimeout(resolve, 0); });
         }

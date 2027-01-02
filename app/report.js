@@ -170,7 +170,7 @@
   function loadTable() {
     var version=++tableVersion, road=roadOf(val('road'));
     table=[];district='';built='';tableType='';status.textContent='';
-    tableMessage='請先納入中古成交並填寫總表路街名。';
+    tableMessage=cases.length&&!road?'未查得可辨識路街名，無法建立同路街成交總表。':'請先納入中古成交並填寫總表路街名。';
     if (!cases.length || !road) { draw(); return; }
     var main=primaryCase() || cases[0], code=main.q.districtCode;
     if (!/^d_[0-9a-f]{16}$/.test(code || '')) { tableMessage='成交缺少行政區快照，無法建立總表；請回原門牌重新納入。';status.textContent=tableMessage;draw();return; }

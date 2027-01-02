@@ -37,7 +37,7 @@
   function show(n,focus){step=n;document.body.dataset.reportStep=String(n);selected();if(n===2)window.ReportSearch.ensureSearch();panels.forEach((p,i)=>p.hidden=i!==n-1);nav.querySelectorAll('button').forEach((b,i)=>{if(i===n-1)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});document.getElementById('flow-prev').hidden=n===1;document.getElementById('flow-next').hidden=n===4;document.getElementById('flow-progress').textContent=n+' / 4';document.body.classList.toggle('preview-off',n!==4);try{sessionStorage.setItem('ps_report_step_v1',String(n));}catch(e){}if(focus){panels[n-1].querySelector('h2').tabIndex=-1;panels[n-1].querySelector('h2').focus();}}
   function go(n){if(n>1&&!form.elements.address.checkValidity()){reveal(form.elements.address);form.elements.address.reportValidity();return;}show(n,true);}
   nav.onclick=function(e){var b=e.target.closest('[data-step]');if(b)go(Number(b.dataset.step));};
-  document.getElementById('flow-prev').onclick=()=>go(Math.max(1,step-1));document.getElementById('flow-next').onclick=()=>go(Math.min(4,step+1));
+  document.getElementById('flow-prev').onclick=e=>{if(e.detail<2)go(Math.max(1,step-1));};document.getElementById('flow-next').onclick=e=>{if(e.detail<2)go(Math.min(4,step+1));};
   form.elements.address.addEventListener('keydown',function(e){if(e.key==='Enter'){if(!form.elements.address.value.trim()){e.preventDefault();e.stopImmediatePropagation();form.elements.address.reportValidity();return;}show(2,true);}},true);
   window.ReportFlow={validate:function(){var invalid=form.querySelector(':invalid');if(invalid)reveal(invalid);return form.reportValidity();}};
   // Detailed explanations stay available without competing with the main action.

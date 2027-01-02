@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright');
+const root=path.resolve(__dirname,'../app'),read=p=>JSON.parse(fs.readFileSync(path.join(root,p),'utf8'));
+const index=read('data/r/index.json'),county=index.counties[0],district=county.d[0];
+const original=read('data/r/'+district.f+'.json')[0],code='d_0123456789abcdef',id='01234567';
+const row=[20261210,2,1200,40,30,'3/2/1',0,80,0,'','二樓','公寓','房地(土地+建物)',['115S3','a','synthetic-prefix'],['臺北巿合成區臺北市合成區合成路10號','12000000','121000','99.17','0','0','','','公寓(5樓含以下無電梯)','二層','0800101','房地(土地+建物)']];
+const b={...original,id,a:'臺北巿合成區合成路10號',r:[row]};
+(async()=>{const browser=await chromium.launch();try{for(const width of [375,1280]){const context=await browser.newContext({viewport:{width,height:812}}),page=await context.newPage();page.setDefaultTimeout(10000);
+await page.route('**/data/r/index.json',r=>r.fulfill({json:{meta:index.meta,counties:[{...county,c:'a',n:'臺北市',d:[{...district,n:'合成區',f:code}]}]}}));
+await page.route('**/data/r/search-v2-a.json',r=>r.fulfill({json:[[code,id,b.a,'公寓',80,40,1,[1,0,0,{}]]]}));
+await page.route('**/data/r/'+code+'.json',r=>r.fulfill({json:[b]}));
+await page.goto(process.env.SITE_TEST_URL||'http://127.0.0.1:18765/');await page.locator('#home-query').fill('臺北市合成區合成路10號');await page.locator('#home-search button').click();
+await page.waitForURL('**/#r-'+code+'-'+id);await page.locator('[data-t=list]').click();await page.locator('[data-case-toggle]').first().click();await page.locator('[data-report-entry]').click();await page.waitForFunction(()=>!!window.ReportFlow);await page.locator('[name=address]').fill('臺北市合成區合成路10號');await page.locator('#flow-next').click();await page.locator('[data-layer="0"] .lookup-card').waitFor();
+assert.equal(await page.locator('[data-layer="0"]').getAttribute('data-count'),'1');assert.match(await page.locator('#flow-selected').innerText(),/已選 1 筆/);const saved=await page.evaluate(()=>Object.values(JSON.parse(localStorage.ps_case_notes_v1))[0].snapshot);assert.equal(saved.transaction.address,row[14][0],'keep original source address');console.log('PASS prefix normalization '+width);await context.close();}}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

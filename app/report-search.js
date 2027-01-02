@@ -22,6 +22,11 @@
     if(a.road && a.road===b.road)return 2;
     return 3;
   }
+  function localAddress(value,county,district) {
+    var local=normal(value),previous;county=normal(county);district=normal(district);
+    do { previous=local;if(county&&local.indexOf(county)===0)local=local.slice(county.length);if(district&&local.indexOf(district)===0)local=local.slice(district.length); } while(local!==previous);
+    return local;
+  }
   function parse(value,index) {
     var s=normal(value), counties=index.counties || [];
     var county=counties.find(function(c){return s.indexOf(normal(c.n))===0;});
@@ -32,8 +37,7 @@
     var rest=s.slice(normal(county.n).length);
     var district=county.d.slice().sort(function(a,b){return b.n.length-a.n.length;}).find(function(d){return rest.indexOf(normal(d.n))===0;});
     if(!district)return {error:'未辨識行政區或此區未查得可用住宅成交；請確認完整鄉鎮市區名稱。資料僅含保留期間有可辨識門牌的住宅房地。'};
-    var local=rest.slice(normal(district.n).length);
-    while(local.indexOf(normal(district.n))===0)local=local.slice(normal(district.n).length);
+    var local=localAddress(rest,county.n,district.n);
     if(!parts(local).house)return {error:'請補齊完整門牌至「號」；若只有地號，現有資料無法對應，不推估。'};
     return {county:county,district:district,local:local};
   }
@@ -83,9 +87,7 @@
         var buildings=await get('data/r/'+target.district.f+'.json');if(current!==version)return;
         place=target;index=idx;groups=[[],[],[],[]];limits=[30,30,30,30];activeLayer=0;
         buildings.forEach(function(b){b.r.forEach(function(r){
-          var address=normal((r[14] || [])[0] || b.a),county=normal(place.county.n),district=normal(place.district.n);
-          if(address.indexOf(county)===0)address=address.slice(county.length);
-          while(address.indexOf(district)===0)address=address.slice(district.length);
+          var address=localAddress((r[14] || [])[0] || b.a,place.county.n,place.district.n);
           groups[layer(place.local,address)].push({b:b,r:r});
         });});
         groups.forEach(function(rows){rows.sort(function(a,b){return b.r[0]-a.r[0];});});
