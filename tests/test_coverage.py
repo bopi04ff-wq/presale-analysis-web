@@ -31,6 +31,14 @@ class CoverageTests(unittest.TestCase):
                 (data / 'r' / ('search-' + code + '.json')).write_text(json.dumps(
                     [[d['f'], 'building', '', '', None, None, 1, {}] for d in districts]))
             (data / 'r/index.json').write_text(json.dumps({'meta': {'rows': 250000}, 'counties': counties}))
+            history = root / 'app/report-data/buildings'
+            history.mkdir(parents=True)
+            names = [str(i) for i in range(300)]
+            for name in names:
+                (history / (name + '.json.gz')).write_bytes(b'')
+            (history / 'index.json').write_text(json.dumps(
+                {'schema': 1, 'seasons': names[:50], 'districts': names,
+                 'fields': ['主要用途', '建物型態', '建築完成年月', '總樓層數', '移轉層次']}, ensure_ascii=False), encoding='utf-8')
             result = subprocess.run([sys.executable, '-X', 'utf8', str(root / 'scripts/10_check.py')], capture_output=True, text=True, encoding='utf-8')
             return result.returncode, result.stdout, (root / 'status/last_update.txt').exists()
 
